@@ -1,146 +1,94 @@
 // frontend/src/services/api.js
 
-// IMPORTANT: Use your actual IP address
-const API_URL = 'http://localhost:5000/api';
+const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+
 const api = {
-  // GET request
-  get: async (endpoint) => {
+  getHeaders: (token = null) => {
+    const headers = {
+      'Content-Type': 'application/json',
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    return headers;
+  },
+
+  request: async (url, method, data = null, token = null) => {
     try {
-      console.log(`🌐 GET ${API_URL}${endpoint}`);
-      const response = await fetch(`${API_URL}${endpoint}`, {
-        headers: {
-          'Content-Type': 'application/json',
-        }
-      });
+      const options = {
+        method,
+        headers: api.getHeaders(token),
+      };
       
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+      if (data && method !== 'GET') {
+        options.body = JSON.stringify(data);
       }
       
-      const data = await response.json();
-      return data;
+      const response = await fetch(`${API_BASE_URL}${url}`, options);
+      
+      let responseData;
+      const contentType = response.headers.get('content-type');
+      if (contentType && contentType.includes('application/json')) {
+        responseData = await response.json();
+      } else {
+        responseData = await response.text();
+      }
+      
+      if (!response.ok) {
+        return {
+          success: false,
+          error: responseData.message || `HTTP ${response.status}`,
+          status: response.status
+        };
+      }
+      
+      return {
+        success: true,
+        data: responseData,
+        status: response.status
+      };
+      
     } catch (error) {
-      console.error(`API GET ${endpoint} error:`, error);
-      throw error;
+      console.error(`❌ API error:`, error);
+      return {
+        success: false,
+        error: error.message || 'Network error',
+        status: 0
+      };
     }
   },
 
-  // POST request
-  post: async (endpoint, data = {}) => {
-    try {
-      console.log(`🌐 POST ${API_URL}${endpoint}`, data);
-      const response = await fetch(`${API_URL}${endpoint}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data)
-      });
-      
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      
-      const result = await response.json();
-      return result;
-    } catch (error) {
-      console.error(`API POST ${endpoint} error:`, error);
-      throw error;
-    }
+  get: async (url, token) => {
+    return api.request(url, 'GET', null, token);
   },
 
-  // POST with auth token
-  postAuth: async (endpoint, data = {}, token) => {
-    try {
-      const response = await fetch(`${API_URL}${endpoint}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(data)
-      });
-      
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      
-      const result = await response.json();
-      return result;
-    } catch (error) {
-      console.error(`API POST ${endpoint} error:`, error);
-      throw error;
-    }
+  post: async (url, data, token) => {
+    return api.request(url, 'POST', data, token);
   },
 
-  // GET with auth token
-  getAuth: async (endpoint, token) => {
-    try {
-      const response = await fetch(`${API_URL}${endpoint}`, {
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      
-      const data = await response.json();
-      return data;
-    } catch (error) {
-      console.error(`API GET ${endpoint} error:`, error);
-      throw error;
-    }
+  put: async (url, data, token) => {
+    return api.request(url, 'PUT', data, token);
   },
 
-  // PUT with auth token
-  putAuth: async (endpoint, data = {}, token) => {
-    try {
-      const response = await fetch(`${API_URL}${endpoint}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(data)
-      });
-      
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      
-      const result = await response.json();
-      return result;
-    } catch (error) {
-      console.error(`API PUT ${endpoint} error:`, error);
-      throw error;
-    }
+  delete: async (url, token) => {
+    return api.request(url, 'DELETE', null, token);
+  },
+  
+  getAuth: async (url, token) => {
+    return api.request(url, 'GET', null, token);
   },
 
-  // DELETE with auth token
-  deleteAuth: async (endpoint, token) => {
-    try {
-      const response = await fetch(`${API_URL}${endpoint}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      
-      const data = await response.json();
-      return data;
-    } catch (error) {
-      console.error(`API DELETE ${endpoint} error:`, error);
-      throw error;
-    }
-  }
+  postAuth: async (url, data, token) => {
+    return api.request(url, 'POST', data, token);
+  },
+
+  putAuth: async (url, data, token) => {
+    return api.request(url, 'PUT', data, token);
+  },
+
+  deleteAuth: async (url, token) => {
+    return api.request(url, 'DELETE', null, token);
+  },
 };
 
 export default api;

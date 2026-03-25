@@ -1,7 +1,7 @@
 // frontend/src/pages/EmployeeLogin.jsx
+
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import authService from '../services/authService';
 import './EmployeeLogin.css';
 
 const EmployeeLogin = ({ onLogin }) => {
@@ -17,26 +17,29 @@ const EmployeeLogin = ({ onLogin }) => {
     setError('');
 
     try {
-      const response = await authService.login(email, password);
+      const response = await fetch('http://localhost:5000/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
       
-      if (response.success) {
-        const user = response.user;
+      const data = await response.json();
+      
+      if (data.success && data.token) {
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.user));
         
-        if (['employee', 'admin', 'super_admin'].includes(user.role)) {
-          if (onLogin) {
-            onLogin(user);
-          }
-          navigate('/employee');
-        } else {
-          setError('This account does not have employee privileges');
-          authService.logout();
+        if (onLogin) {
+          onLogin(data.user);
         }
+        
+        navigate('/employee');
       } else {
-        setError(response.error || 'Invalid email or password');
+        setError(data.error || 'Invalid email or password');
+        setLoading(false);
       }
     } catch (err) {
-      setError('Login failed. Please try again.');
-    } finally {
+      setError('Connection error: ' + err.message);
       setLoading(false);
     }
   };

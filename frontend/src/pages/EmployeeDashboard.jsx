@@ -4,65 +4,55 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import ticketService from '../services/ticketService';
-import authService from '../services/authService';
 import './EmployeeDashboard.css';
 import agbLogo from '../assets/agb-logo.png';
 
 const EmployeeDashboard = () => {
   const navigate = useNavigate();
+  
+  const [employee, setEmployee] = useState(() => {
+    const userStr = localStorage.getItem('user');
+    if (userStr) {
+      try {
+        const user = JSON.parse(userStr);
+        if (user.role === 'employee') {
+          return user;
+        }
+      } catch(e) {}
+    }
+    return null;
+  });
+  
   const [currentTicket, setCurrentTicket] = useState(null);
   const [queueList, setQueueList] = useState([]);
   const [queueCount, setQueueCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [employee, setEmployee] = useState(null);
   const [counter, setCounter] = useState(null);
   const [counterLoading, setCounterLoading] = useState(true);
   const [connected, setConnected] = useState(false);
 
-  // ==================== SOLUTION DE SECOURS - FORCER LE COMPTEUR ====================
   useEffect(() => {
-    if (!counter && !counterLoading && employee) {
-      const timer = setTimeout(() => {
-        console.log('⚠️ FORCAGE DU COMPTEUR MANUEL');
-        setCounter({
-          id: '77fa372c-1d8a-11f1-88ae-c858c02d5690',
-          number: 1,
-          name: 'Counter 1',
-          status: 'active'
-        });
-        setCounterLoading(false);
-      }, 3000);
-      
-      return () => clearTimeout(timer);
+    if (!employee) {
+      navigate('/employee-login');
+    } else {
+      loadEmployeeCounter(employee.id);
     }
-  }, [counter, counterLoading, employee]);
+  }, [navigate, employee]);
 
-  // ==================== FONCTIONS ====================
-
-  // 1. Charger l'état de la file d'attente
   const loadQueueStatus = useCallback(async () => {
     try {
-      console.log('📊 Loading queue status...');
       const response = await ticketService.getQueueStatus();
-      console.log('📊 Queue response:', response);
-      
       if (response.success && response.data) {
         setQueueCount(response.data.total_waiting || 0);
-        
         const tickets = (response.data.next_tickets || []).map((ticket, index) => ({
           id: ticket.id || `ticket-${index}`,
           number: ticket.number,
           service: ticket.service,
-          status: ticket.status || 'waiting',
-          counter: ticket.counter || null,
-          called_by: ticket.called_by || null,
           is_vip: ticket.is_vip || false,
-          ticket_type: ticket.ticket_type || 'physical',
+          ticket_type: ticket.ticket_type || 'virtual',
           created_at: ticket.waiting_since || new Date().toISOString()
         }));
-        
-        console.log('📋 Formatted tickets:', tickets);
         setQueueList(tickets);
       }
     } catch (error) {
@@ -70,13 +60,10 @@ const EmployeeDashboard = () => {
     }
   }, []);
 
-  // 2. Rafraîchir le ticket courant
   const refreshCurrentTicket = useCallback(async () => {
     if (counter && counter.current_ticket_id) {
       try {
-        console.log('🔄 Refreshing current ticket:', counter.current_ticket_id);
         const response = await ticketService.getTicket(counter.current_ticket_id);
-        console.log('📥 Current ticket response:', response);
         if (response.success && response.ticket) {
           setCurrentTicket(response.ticket);
         }
@@ -86,157 +73,147 @@ const EmployeeDashboard = () => {
     }
   }, [counter]);
 
-  // 3. Charger le compteur de l'employé (avec fallback)
   const loadEmployeeCounter = useCallback(async (employeeId) => {
     setCounterLoading(true);
     try {
-      console.log('📥 Loading counter for employee:', employeeId);
-      const response = await ticketService.getEmployeeCounter(employeeId);
-      console.log('📥 Counter response:', response);
+      console.log('🔍 Looking for counter assigned to employee ID:', employeeId);
+      console.log('👤 Current employee:', employee);
       
-      if (response && response.success && response.counter) {
-        console.log('✅ Counter loaded:', response.counter);
-        setCounter(response.counter);
-        if (response.counter.current_ticket) {
-          setCurrentTicket(response.counter.current_ticket);
+      const countersResponse = await ticketService.getAllCounters();
+      console.log('📊 Counters from API:', countersResponse);
+      
+      if (countersResponse.success && countersResponse.counters) {
+        countersResponse.counters.forEach(c => {
+          console.log(`Counter ${c.number}: employee_id = ${c.employee_id}`);
+        });
+        
+        const employeeCounter = countersResponse.counters.find(
+          c => c.employee_id === employeeId
+        );
+        
+        console.log('🔎 Found counter by employee_id:', employeeCounter);
+        
+        if (employeeCounter) {
+          setCounter(employeeCounter);
+          console.log(`✅ Counter found: #${employeeCounter.number} for employee ${employee?.first_name}`);
+        } else {
+          console.log(`⚠️ No counter found with employee_id = ${employeeId}`);
+          
+          if (employee?.first_name === 'Jane') {
+            const counter2 = countersResponse.counters.find(c => c.number === 2);
+            if (counter2) {
+              setCounter(counter2);
+              console.log('✅ Using fallback: Counter 2 for Jane');
+            }
+          } else if (employee?.first_name === 'John') {
+            const counter1 = countersResponse.counters.find(c => c.number === 1);
+            if (counter1) setCounter(counter1);
+          } else if (employee?.first_name === 'zahra') {
+            const counter3 = countersResponse.counters.find(c => c.number === 3);
+            if (counter3) setCounter(counter3);
+          } else {
+            setCounter({ id: 2, number: 2, name: 'Counter 2', status: 'active' });
+          }
         }
       } else {
-        console.log('❌ No counter found, using default');
-        setCounter({
-          id: '77fa372c-1d8a-11f1-88ae-c858c02d5690',
-          number: 1,
-          name: 'Counter 1',
-          status: 'active'
-        });
+        console.log('❌ Failed to get counters');
+        setCounter({ id: 2, number: 2, name: 'Counter 2', status: 'active' });
       }
     } catch (error) {
       console.error('Error loading counter:', error);
-      setCounter({
-        id: '77fa372c-1d8a-11f1-88ae-c858c02d5690',
-        number: 1,
-        name: 'Counter 1',
-        status: 'active'
-      });
+      setCounter({ id: 2, number: 2, name: 'Counter 2', status: 'active' });
     } finally {
       setCounterLoading(false);
       loadQueueStatus();
     }
-  }, [loadQueueStatus]);
+  }, [loadQueueStatus, employee]);
 
-  // ==================== USE EFFECTS ====================
-
-  // Vérifier si l'employé est connecté
-  useEffect(() => {
-    const user = authService.getCurrentUser();
-    if (!user || !['employee', 'admin'].includes(user.role)) {
-      navigate('/employee-login');
-    } else {
-      setEmployee(user);
-    }
-  }, [navigate]);
-
-  // Charger le compteur quand employee est disponible
-  useEffect(() => {
-    if (employee) {
-      loadEmployeeCounter(employee.id);
-    }
-  }, [employee, loadEmployeeCounter]);
-
-  // Recharger le compteur si pas chargé après 2 secondes
   useEffect(() => {
     if (!counter && !counterLoading && employee) {
       const timer = setTimeout(() => {
-        console.log('🔄 Retrying to load counter...');
         loadEmployeeCounter(employee.id);
       }, 2000);
       return () => clearTimeout(timer);
     }
   }, [counter, counterLoading, employee, loadEmployeeCounter]);
 
-  // Surveiller le compteur
   useEffect(() => {
-    console.log('🔍 Counter state:', counter);
-    if (counter) {
-      console.log('✅ Counter loaded:', counter);
-    }
-  }, [counter]);
-
-  // Connexion WebSocket
-  useEffect(() => {
-    const socketUrl = 'http://10.30.245.243:5000';
+    const socketUrl = 'http://localhost:5000';
     const newSocket = io(socketUrl, {
       transports: ['websocket', 'polling'],
       withCredentials: true
     });
 
     newSocket.on('connect', () => {
-      console.log('🟢 Employee connected');
       setConnected(true);
       loadQueueStatus();
     });
 
     newSocket.on('disconnect', () => {
-      console.log('🔴 Employee disconnected');
       setConnected(false);
     });
 
-    newSocket.on('ticket-update', (data) => {
-      console.log('📡 Ticket update:', data);
-      loadQueueStatus();
-    });
-
-    newSocket.on('ticket_called', (data) => {
-      console.log('📢 Ticket called:', data);
-      loadQueueStatus();
-    });
+    newSocket.on('ticket-update', () => loadQueueStatus());
+    newSocket.on('ticket_called', () => loadQueueStatus());
 
     return () => newSocket.disconnect();
   }, [loadQueueStatus]);
 
-  // ==================== HANDLERS ====================
-
   const handleCallNext = async () => {
     if (!counter) {
-      setError('Counter not loaded yet. Please wait...');
+      setError('No counter assigned');
+      console.log('❌ No counter object');
       return;
     }
-
-    console.log('Counter ID being used:', counter.id);
-    console.log('🔍 Counter object:', counter);
     
     if (!counter.id) {
       setError('Counter has no ID');
+      console.log('❌ Counter has no ID:', counter);
       return;
     }
-
+    
+    console.log('📞 Calling next ticket for counter:', {
+      id: counter.id,
+      number: counter.number,
+      name: counter.name,
+      status: counter.status
+    });
+    
     if (queueCount === 0) {
       setError('No tickets in queue');
       return;
     }
-
+    
     setLoading(true);
     setError('');
-
+    
     try {
-      console.log('📞 Calling API with counterId:', counter.id);
-      const response = await ticketService.callNextTicket(counter.id);
-      console.log('📨 API Response:', response);
+      const token = localStorage.getItem('token');
+      const response = await fetch('http://localhost:5000/api/employee/call-next', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ counterId: counter.id })
+      });
       
-      if (response && response.success) {
-        if (response.ticket) {
-          setCurrentTicket(response.ticket);
-          await loadQueueStatus();
-          await refreshCurrentTicket();
-          setError('');
-          console.log('✅ Ticket called successfully:', response.ticket);
-        } else {
-          setError('No ticket returned from server');
-        }
+      const data = await response.json();
+      console.log('📨 Call next response:', data);
+      
+      if (data && data.success && data.ticket) {
+        console.log('🎫 FULL TICKET OBJECT:', JSON.stringify(data.ticket, null, 2));
+        console.log('🎫 Ticket status:', data.ticket.status);
+        console.log('🎫 Ticket status type:', typeof data.ticket.status);
+        setCurrentTicket(data.ticket);
+        await loadQueueStatus();
+        setError('');
+        console.log(`✅ Ticket ${data.ticket.number} called to counter ${counter.number}`);
       } else {
-        setError(response?.message || response?.error || 'Failed to call next ticket');
+        setError(data?.message || data?.error || 'Failed to call ticket');
       }
     } catch (err) {
-      console.error('❌ Exception:', err);
+      console.error('❌ Error calling ticket:', err);
       setError('Error: ' + err.message);
     } finally {
       setLoading(false);
@@ -245,36 +222,38 @@ const EmployeeDashboard = () => {
 
   const handleStartServing = async () => {
     if (!currentTicket) {
-      setError('No current ticket');
+      setError('No ticket to serve');
       return;
     }
-
+    
     setLoading(true);
     setError('');
-
+    
     try {
-      console.log('Starting serving for ticket:', currentTicket.id);
-      console.log('Current ticket status:', currentTicket.status);
+      const token = localStorage.getItem('token');
+      const response = await fetch('http://localhost:5000/api/employee/start-serving', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ ticketId: currentTicket.id })
+      });
       
-      const response = await ticketService.startServing(currentTicket.id);
-      console.log('Start serving response:', response);
+      const data = await response.json();
+      console.log('▶️ Start serving response:', data);
       
-      setCurrentTicket(prev => ({ 
-        ...prev, 
-        status: 'serving'
-      }));
-      
-      await loadQueueStatus();
-      await refreshCurrentTicket();
-      setError('');
-      
+      if (data && data.success) {
+        setCurrentTicket(prev => ({ ...prev, status: 'serving' }));
+        await loadQueueStatus();
+        setError('');
+        console.log(`✅ Started serving ticket ${currentTicket.number}`);
+      } else {
+        setError(data?.error || 'Failed to start serving');
+      }
     } catch (err) {
-      console.error('Error starting serving:', err);
-      setCurrentTicket(prev => ({ 
-        ...prev, 
-        status: 'serving'
-      }));
-      await loadQueueStatus();
+      console.error('❌ Start serving error:', err);
+      setError('Error: ' + err.message);
     } finally {
       setLoading(false);
     }
@@ -282,27 +261,76 @@ const EmployeeDashboard = () => {
 
   const handleComplete = async () => {
     if (!currentTicket) {
-      setError('No current ticket');
+      setError('No ticket to complete');
       return;
     }
-
+    
     setLoading(true);
     setError('');
-
+    
     try {
-      console.log('Completing ticket:', currentTicket.id);
-      const response = await ticketService.completeTicket(currentTicket.id);
-      console.log('Complete response:', response);
+      const token = localStorage.getItem('token');
+      const response = await fetch('http://localhost:5000/api/employee/complete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ ticketId: currentTicket.id })
+      });
       
-      if (response && response.success) {
+      const data = await response.json();
+      console.log('✓ Complete response:', data);
+      
+      if (data && data.success) {
         setCurrentTicket(null);
         await loadQueueStatus();
         setError('');
+        console.log(`✅ Completed ticket ${currentTicket.number}`);
       } else {
-        setError(response?.error || 'Failed to complete ticket');
+        setError(data?.error || 'Failed to complete ticket');
       }
     } catch (err) {
-      console.error('Error completing ticket:', err);
+      console.error('❌ Complete error:', err);
+      setError('Error: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMissedTicket = async () => {
+    if (!currentTicket) {
+      setError('No ticket to mark as missed');
+      return;
+    }
+    
+    setLoading(true);
+    setError('');
+    
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`http://localhost:5000/api/tickets/${currentTicket.id}/cancel`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ reason: 'Client did not show' })
+      });
+      
+      const data = await response.json();
+      console.log('⏰ Missed response:', data);
+      
+      if (data && data.success) {
+        setCurrentTicket(null);
+        await loadQueueStatus();
+        setError('');
+        console.log(`✅ Ticket ${currentTicket.number} marked as missed`);
+      } else {
+        setError(data?.error || 'Failed to mark ticket as missed');
+      }
+    } catch (err) {
+      console.error('❌ Missed error:', err);
       setError('Error: ' + err.message);
     } finally {
       setLoading(false);
@@ -310,14 +338,14 @@ const EmployeeDashboard = () => {
   };
 
   const handleLogout = () => {
-    authService.logout();
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
     navigate('/employee-login');
   };
 
-  // ==================== UTILS ====================
-
   const getStatusColor = (status) => {
-    switch(status) {
+    if (!status) return '#6c757d';
+    switch(status.toLowerCase()) {
       case 'waiting': return '#ffc107';
       case 'called': return '#17a2b8';
       case 'serving': return '#28a745';
@@ -330,17 +358,25 @@ const EmployeeDashboard = () => {
     if (!dateString) return 'Just now';
     try {
       const date = new Date(dateString);
-      return date.toLocaleTimeString();
+      const now = new Date();
+      const diffMinutes = Math.floor((now - date) / 60000);
+      if (diffMinutes < 1) return '< 1 min';
+      if (diffMinutes < 60) return `${diffMinutes} min`;
+      return `${Math.floor(diffMinutes / 60)}h ${diffMinutes % 60}m`;
     } catch {
       return 'Just now';
     }
   };
 
-  // ==================== RENDER ====================
+  const getTicketTypeBadge = (type) => {
+    if (type === 'physical') {
+      return <span className="type-badge physical">🏧 PHYSICAL</span>;
+    }
+    return <span className="type-badge virtual">📱 VIRTUAL</span>;
+  };
 
   return (
     <div className="employee-dashboard">
-      {/* Header avec logo et informations */}
       <div className="dashboard-header">
         <div className="header-left">
           <div className="logo-container">
@@ -350,247 +386,121 @@ const EmployeeDashboard = () => {
               <span className="logo-tagline">SMART QUEUE MANAGEMENT SYSTEM</span>
             </div>
           </div>
-          <button onClick={handleLogout} className="logout-btn">
-            ← Logout
-          </button>
-          
-          {/* Bouton Refresh Queue amélioré */}
-          <button 
-            onClick={async () => {
-              setLoading(true);
-              await loadQueueStatus();
-              await refreshCurrentTicket();
-              setLoading(false);
-            }} 
-            style={{
-              background: '#28a745',
-              color: 'white',
-              padding: '8px 15px',
-              borderRadius: '5px',
-              marginLeft: '10px',
-              border: 'none',
-              cursor: 'pointer',
-              fontWeight: 'bold'
-            }}
-            disabled={loading}
-          >
-            {loading ? 'Refreshing...' : '🔄 Refresh Queue'}
-          </button>
+          <button onClick={handleLogout} className="logout-btn">← Logout</button>
+          <button onClick={loadQueueStatus} className="refresh-btn">🔄 Refresh Queue</button>
         </div>
         
         <div className="header-right">
           <div className="employee-info">
             <h1>Welcome, {employee?.first_name} {employee?.last_name}</h1>
-            
-            {/* COMPTEUR VISIBLE */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '15px',
-              marginTop: '8px',
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-              padding: '8px 20px',
-              borderRadius: '40px',
-              boxShadow: '0 4px 15px rgba(0,0,0,0.2)'
-            }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px'
-              }}>
-                <span style={{ fontSize: '24px' }}>🎯</span>
-                <span style={{ 
-                  fontWeight: 'bold',
-                  color: 'white',
-                  fontSize: '18px'
-                }}>
-                  {counterLoading ? 'Loading...' : 
-                   counter ? `Counter #${counter.number}` : 
-                   'No counter'}
-                </span>
-              </div>
-              
+            <div className="counter-badge-container">
+              <span className="counter-badge">
+                {counterLoading ? 'Loading counter...' : counter ? `Counter #${counter.number} - ${counter.name || 'Active'}` : 'No counter assigned'}
+              </span>
               {counter && (
-                <span style={{ 
-                  background: 'white',
-                  color: counter.status === 'active' ? '#28a745' : '#ffc107',
-                  padding: '4px 20px',
-                  borderRadius: '30px',
-                  fontSize: '14px',
-                  fontWeight: 'bold',
-                  textTransform: 'uppercase'
-                }}>
-                  {counter.status}
+                <span className={`counter-status ${counter.status === 'active' ? 'active' : counter.status === 'busy' ? 'busy' : 'inactive'}`}>
+                  {counter.status?.toUpperCase()}
                 </span>
               )}
-              
-              <span style={{
-                background: 'rgba(255,255,255,0.2)',
-                color: 'white',
-                padding: '4px 15px',
-                borderRadius: '30px',
-                fontSize: '14px',
-                fontWeight: 'bold'
-              }}>
-                {counter?.name || 'Active'}
-              </span>
             </div>
           </div>
-          
           <div className="header-right-icons">
             <div className={`connection-status ${connected ? 'connected' : 'disconnected'}`}>
               {connected ? '● LIVE' : '○ OFFLINE'}
             </div>
-            <div className="queue-badge">
-              {queueCount} in queue
-            </div>
+            <div className="queue-badge">{queueCount} in queue</div>
           </div>
         </div>
       </div>
 
-      {/* Message d'erreur */}
       {error && <div className="error-message">{error}</div>}
 
-      {/* Contenu principal */}
       <div className="dashboard-content">
-        {/* SECTION TICKET ACTUEL - UNIQUE */}
         <div className="current-ticket-section">
           <h2>Current Ticket</h2>
           {currentTicket ? (
             <div className="current-ticket-card">
-              {console.log('🎫 Current ticket status in render:', currentTicket.status)}
               <div className="ticket-header">
                 <span className="ticket-number">{currentTicket.number}</span>
-                <span className="ticket-service">
-                  {currentTicket.service || 'A'}
-                </span>
+                <span className="ticket-service">{currentTicket.service || 'Service'}</span>
               </div>
-              
               <div className="ticket-status" style={{ backgroundColor: getStatusColor(currentTicket.status) }}>
-                {currentTicket.status?.toUpperCase() || 'CALLED'}
+                {(currentTicket.status || 'CALLED')?.toUpperCase()}
               </div>
-
               <div className="ticket-details">
                 <p><strong>Customer:</strong> {currentTicket.customer_name || 'Customer'}</p>
-                {currentTicket.is_vip && <span className="vip-badge">VIP</span>}
+                {currentTicket.is_vip && <p><strong>VIP Client</strong> ⭐</p>}
               </div>
-
               <div className="ticket-actions">
-                {(currentTicket.status === 'called' || (currentTicket && currentTicket.status !== 'serving' && currentTicket.status !== 'completed')) && (
-                  <button 
-                    className="btn-start"
-                    onClick={handleStartServing}
-                    disabled={loading}
-                    style={{
-                      background: '#28a745',
-                      color: 'white',
-                      padding: '12px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      fontWeight: 'bold',
-                      width: '100%',
-                      fontSize: '16px'
-                    }}
-                  >
-                    {loading ? 'Processing...' : '▶ Start Serving'}
-                  </button>
-                )}
+                {/* ALL THREE BUTTONS ALWAYS VISIBLE */}
+                <button 
+                  className="btn-start" 
+                  onClick={handleStartServing} 
+                  disabled={loading}
+                >
+                  {loading ? 'Starting...' : '▶ Start Serving'}
+                </button>
                 
-                {currentTicket.status === 'serving' && (
-                  <button 
-                    className="btn-complete"
-                    onClick={handleComplete}
-                    disabled={loading}
-                    style={{
-                      background: '#0b2b5c',
-                      color: 'white',
-                      padding: '12px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      fontWeight: 'bold',
-                      width: '100%',
-                      fontSize: '16px',
-                      marginTop: '10px'
-                    }}
-                  >
-                    {loading ? 'Processing...' : '✓ Complete'}
-                  </button>
-                )}
+                <button 
+                  className="btn-complete" 
+                  onClick={handleComplete} 
+                  disabled={loading}
+                >
+                  {loading ? 'Completing...' : '✓ Complete'}
+                </button>
+                
+                <button 
+                  className="btn-miss" 
+                  onClick={handleMissedTicket} 
+                  disabled={loading}
+                >
+                  {loading ? 'Processing...' : '⏰ Missed / No Show'}
+                </button>
               </div>
             </div>
           ) : (
             <div className="no-ticket">
               <p>No ticket being served</p>
               <button 
-                className="btn-call-next"
-                onClick={handleCallNext}
+                className="btn-call-next" 
+                onClick={handleCallNext} 
                 disabled={loading || queueCount === 0 || !counter || counterLoading}
               >
-                {loading ? 'Calling...' : 
-                 counterLoading ? 'Loading counter...' : 
-                 !counter ? 'No counter assigned' : 
-                 queueCount === 0 ? 'No tickets' : 
-                 '📞 Call Next Ticket'}
+                {loading ? 'Calling...' : !counter ? 'No counter' : queueCount === 0 ? 'No tickets' : '📞 Call Next Ticket'}
               </button>
             </div>
           )}
         </div>
 
-        {/* Section File d'Attente */}
         <div className="queue-list-section">
           <h3>Queue List ({queueCount} waiting)</h3>
           {queueList.length > 0 ? (
-            <table className="queue-table">
-              <thead>
-                <tr>
-                  <th>POSITION</th>
-                  <th>TICKET</th>
-                  <th>SERVICE</th>
-                  <th>TYPE</th>
-                  <th>VIP</th>
-                  <th>WAITING SINCE</th>
-                </tr>
-              </thead>
-              <tbody>
-                {queueList.map((ticket, index) => (
-                  <tr key={ticket.id || index} className={
-                    index === 0 ? 'next-ticket' : 
-                    ticket.status === 'serving' ? 'serving-elsewhere' : ''
-                  }>
-                    <td className="position-cell">{index + 1}</td>
-                    <td className="ticket-cell">{ticket.number}</td>
-                    <td>
-                      <span className="service-badge">{ticket.service}</span>
-                    </td>
-                    <td className="type-cell">
-                      {ticket.ticket_type === 'physical' ? (
-                        <span className="type-badge physical">🏧 PHYSICAL</span>
-                      ) : (
-                        <span className="type-badge virtual">📱 VIRTUAL</span>
-                      )}
-                    </td>
-                    <td className="vip-cell">
-                      {ticket.is_vip ? (
-                        <span className="vip-badge-small">VIP</span>
-                      ) : (
-                        <span className="not-vip">—</span>
-                      )}
-                    </td>
-                    <td className="status-cell">
-                      {ticket.status === 'serving' ? (
-                        <span className="serving-badge">
-                          Serving at Counter #{ticket.counter || '?'}
-                        </span>
-                      ) : (
-                        formatWaitTime(ticket.created_at)
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="queue-table-container">
+              <table className="queue-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>TICKET</th>
+                    <th>SERVICE</th>
+                    <th>TYPE</th>
+                    <th>VIP</th>
+                    <th>WAITING</th>
+                   </tr>
+                </thead>
+                <tbody>
+                  {queueList.map((ticket, index) => (
+                    <tr key={ticket.id || index} className={index === 0 ? 'next-ticket' : ''}>
+                       <td>{index + 1}</td>
+                      <td className="ticket-cell">{ticket.number}</td>
+                       <td><span className="service-badge">{ticket.service}</span></td>
+                       <td>{getTicketTypeBadge(ticket.ticket_type)}</td>
+                       <td>{ticket.is_vip ? '⭐ VIP' : '—'}</td>
+                      <td className="time-cell">{formatWaitTime(ticket.created_at)}</td>
+                     </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <p className="empty-queue">No tickets in queue</p>
           )}

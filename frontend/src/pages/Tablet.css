@@ -415,3 +415,92 @@
   text-transform: uppercase;
   letter-spacing: 1px;
 }
+
+/* Add to Tablet.css */
+
+.qr-info {
+  margin-top: 20px;
+  text-align: center;
+  background: #f8f9fa;
+  padding: 12px;
+  border-radius: 10px;
+  width: 100%;
+}
+
+.qr-token {
+  font-family: monospace;
+  font-size: 16px;
+  font-weight: bold;
+  color: #0b2b5c;
+  margin-bottom: 8px;
+  background: white;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #e0e0e0;
+}
+
+.qr-token span {
+  font-size: 12px;
+  color: #666;
+  margin-right: 8px;
+}
+
+.qr-expiry {
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+
+.qr-expiry strong {
+  color: #D71920;
+  margin-left: 5px;
+}
+
+.qr-expiry strong.expired {
+  color: #999;
+}
+
+.qr-note {
+  color: #999;
+  font-size: 10px;
+  margin-top: 8px;
+  font-style: italic;
+}
+
+/* Error box styles */
+.error-box {
+  background: white;
+  border-radius: 20px;
+  padding: 40px;
+  text-align: center;
+  max-width: 400px;
+  margin: 20px auto;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+}
+
+.error-icon {
+  font-size: 64px;
+  margin-bottom: 20px;
+}
+
+.error-box h2 {
+  color: #D71920;
+  margin-bottom: 15px;
+}
+
+.error-box p {
+  color: #666;
+  margin-bottom: 10px;
+}
+
+.error-note {
+  font-size: 12px;
+  color: #999;
+  margin-top: 15px;
+}
+
+.loading-spinner {
+  text-align: center;
+  padding: 50px;
+  color: white;
+  font-size: 18px;
+}

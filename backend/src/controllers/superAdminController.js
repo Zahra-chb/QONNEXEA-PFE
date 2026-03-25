@@ -130,25 +130,38 @@ const superAdminController = {
     }
   },
 
-  deleteAgency: async (req, res) => {
-    try {
-      const { id } = req.params;
-      
-      // Vérifier si l'agence a des compteurs
-      const counters = await Counter.count({ where: { agency_id: id } });
-      if (counters > 0) {
-        return res.status(400).json({ 
-          success: false, 
-          error: 'Cannot delete agency with existing counters' 
-        });
-      }
-      
-      await Agency.destroy({ where: { id } });
-      res.json({ success: true, message: 'Agency deleted' });
-    } catch (error) {
-      res.status(500).json({ success: false, error: error.message });
+deleteAgency: async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Check if agency has counters
+    const counters = await Counter.count({ where: { agency_id: id } });
+    if (counters > 0) {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Cannot delete agency with existing counters. Please remove counters first.' 
+      });
     }
-  },
+    
+    // PERMANENT DELETE - Remove from database completely
+    const deleted = await Agency.destroy({ where: { id } });
+    
+    if (deleted === 0) {
+      return res.status(404).json({ 
+        success: false, 
+        error: 'Agency not found' 
+      });
+    }
+    
+    res.json({ 
+      success: true, 
+      message: 'Agency permanently deleted from database' 
+    });
+  } catch (error) {
+    console.error('❌ Delete agency error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+},
 
   // ===== GESTION DES SERVICES =====
   getServices: async (req, res) => {

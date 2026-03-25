@@ -728,3 +728,213 @@
   color: white;
   z-index: 10;
 }
+.refresh-btn {
+  background: #28a745;
+  color: white;
+  padding: 8px 15px;
+  border-radius: 5px;
+  margin-left: 10px;
+  border: none;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.counter-badge-container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 8px 20px;
+  border-radius: 40px;
+}
+
+.counter-badge {
+  font-weight: bold;
+  color: white;
+  font-size: 18px;
+}
+
+.counter-status {
+  background: white;
+  color: #28a745;
+  padding: 4px 20px;
+  border-radius: 30px;
+  font-size: 14px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.queue-table-container {
+  background: white;
+  border-radius: 12px;
+  overflow-x: auto;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.queue-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.queue-table th {
+  background: #0b2b5c;
+  color: white;
+  padding: 12px;
+  text-align: left;
+}
+
+.queue-table td {
+  padding: 12px;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.ticket-cell {
+  font-weight: bold;
+  color: #0b2b5c;
+  font-family: monospace;
+}
+
+.service-badge {
+  background: #e3f2fd;
+  color: #0b2b5c;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.next-ticket {
+  background: #fff3cd;
+}
+
+.btn-start, .btn-complete, .btn-call-next {
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+  width: 100%;
+}
+
+.btn-start { background: #28a745; color: white; }
+.btn-complete { background: #0b2b5c; color: white; margin-top: 10px; }
+.btn-call-next { background: #0b2b5c; color: white; font-size: 16px; }
+
+.error-message {
+  background: #ffebee;
+  color: #dc3545;
+  padding: 15px;
+  margin: 20px;
+  border-radius: 8px;
+}
+/* Miss button style */
+.btn-miss {
+  background: #dc3545;
+  color: white;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+  flex: 1;
+}
+
+.btn-miss:hover:not(:disabled) {
+  background: #c82333;
+  transform: translateY(-2px);
+}
+
+.btn-miss:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Make sure buttons are visible */
+.ticket-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.ticket-actions button {
+  flex: 1;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: bold;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.btn-start {
+  background: #28a745;
+  color: white;
+  border: none;
+}
+
+.btn-start:hover:not(:disabled) {
+  background: #218838;
+  transform: translateY(-2px);
+}
+
+.btn-complete {
+  background: #0b2b5c;
+  color: white;
+  border: none;
+}
+
+.btn-complete:hover:not(:disabled) {
+  background: #1e3a8a;
+  transform: translateY(-2px);
+}
+
+/* Type badges for Physical/Virtual tickets */
+.type-badge {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.type-badge.physical {
+  background: #e3f2fd;
+  color: #0b2b5c;
+  border: 1px solid #0b2b5c;
+}
+
+.type-badge.virtual {
+  background: #f3e5f5;
+  color: #7b1fa2;
+  border: 1px solid #7b1fa2;
+}
+
+.time-cell {
+  color: #666;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Update queue table header */
+.queue-table th {
+  background: #0b2b5c;
+  color: white;
+  padding: 12px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  text-align: left;
+}
+
+.queue-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #e0e0e0;
+  vertical-align: middle;
+  font-size: 13px;
+}

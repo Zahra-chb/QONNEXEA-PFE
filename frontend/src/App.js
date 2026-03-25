@@ -146,8 +146,8 @@ function App() {
             path="/superadmin"
             element={
               <SuperAdminDashboard
-                admin={{ first_name: 'Super', last_name: 'Admin' }}
-                onLogout={() => {
+  admin={{ first_name: 'Super', last_name: 'Admin' }}
+  onLogout={() => {
                   localStorage.removeItem('token');
                   localStorage.removeItem('user');
                   window.location.href = '/';
