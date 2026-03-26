@@ -32,7 +32,7 @@ const loadBookedSlots = async (date, serviceId) => {
   try {
     const token = authService.getToken();
     const response = await fetch(
-      `http://10.254.49.248:5000/api/vip/available-slots?date=${date}&serviceId=${serviceId}`,
+      `http://localhost:5000/api/vip/available-slots?date=${date}&serviceId=${serviceId}`,
       { headers: { 'Authorization': `Bearer ${token}` } }
     );
     const data = await response.json();
@@ -55,7 +55,7 @@ useEffect(() => {
   const loadNotifications = async () => {
     try {
       const token = authService.getToken();
-      const response = await fetch('http://10.254.49.248:5000/api/notifications', {
+      const response = await fetch('http://localhost:5000/api/notifications', {
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
@@ -73,7 +73,7 @@ useEffect(() => {
   const markAsRead = async (id) => {
     try {
       const token = authService.getToken();
-      await fetch(`http://10.254.49.248:5000/api/notifications/${id}/read`, {
+      await fetch(`http://localhost:5000/api/notifications/${id}/read`, {
         method: 'PUT',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -87,7 +87,7 @@ useEffect(() => {
   const markAllAsRead = async () => {
     try {
       const token = authService.getToken();
-      await fetch('http://10.254.49.248:5000/api/notifications/read-all', {
+      await fetch('http://localhost:5000/api/notifications/read-all', {
         method: 'PUT',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -103,7 +103,7 @@ useEffect(() => {
       try {
         setLoading(true);
         const token = authService.getToken();
-        const response = await fetch('http://10.254.49.248:5000/api/vip/appointments', {
+        const response = await fetch('http://localhost:5000/api/vip/appointments', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const data = await response.json();
@@ -124,7 +124,7 @@ useEffect(() => {
 
     const loadServices = async () => {
       try {
-        const response = await fetch('http://10.254.49.248:5000/api/services');
+        const response = await fetch('http://localhost:5000/api/services');
         const data = await response.json();
         console.log('📦 Réponse API services:', data);
         
@@ -175,7 +175,7 @@ useEffect(() => {
       const token = authService.getToken();
       const appointmentDateTime = `${formData.date}T${formData.time}:00`;
       
-      const response = await fetch('http://10.254.49.248:5000/api/vip/appointment/create', {
+      const response = await fetch('http://localhost:5000/api/vip/appointment/create', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -203,7 +203,7 @@ useEffect(() => {
         });
         
         // Recharger les rendez-vous
-        const appointmentsRes = await fetch('http://10.254.49.248:5000/api/vip/appointments', {
+        const appointmentsRes = await fetch('http://localhost:5000/api/vip/appointments', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const appointmentsData = await appointmentsRes.json();

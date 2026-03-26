@@ -40,7 +40,7 @@ const ticketService = {
   createVIPTicket: async (serviceCode, vipCode, customerName = 'VIP Client') => {
     try {
       const token = getToken();
-      const response = await fetch('http://10.30.245.243:5000/api/tickets/vip/generate', {
+      const response = await fetch('http://localhost:5000/api/tickets/vip/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -64,7 +64,7 @@ const ticketService = {
   bookVIPAppointment: async (serviceCode, appointmentTime, vipCode, reason = '') => {
     try {
       const token = getToken();
-      const response = await fetch('http://10.30.245.243:5000/api/tickets/vip-appointment', {
+      const response = await fetch('http://localhost:5000/api/tickets/vip-appointment', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -123,7 +123,7 @@ const ticketService = {
   cancelTicket: async (ticketId, reason = '') => {
     try {
       const token = getToken();
-      const response = await fetch(`http://10.30.245.243:5000/api/tickets/${ticketId}/cancel`, {
+      const response = await fetch(`http://localhost:5000/api/tickets/${ticketId}/cancel`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -144,7 +144,7 @@ const ticketService = {
     try {
       const token = getToken();
       const url = status ? `/tickets?status=${status}&limit=${limit}` : `/tickets?limit=${limit}`;
-      const response = await fetch(`http://10.30.245.243:5000/api${url}`, {
+      const response = await fetch(`http://localhost:5000/api${url}`, {
         headers: {
           'Authorization': token ? `Bearer ${token}` : ''
         }
@@ -178,7 +178,7 @@ const ticketService = {
         return { success: false, error: 'No authentication token' };
       }
 
-      const response = await fetch('http://10.30.245.243:5000/api/employee/call-next', {
+      const response = await fetch('http://localhost:5000/api/employee/call-next', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -199,7 +199,7 @@ const ticketService = {
   completeTicket: async (ticketId) => {
     try {
       const token = getToken();
-      const response = await fetch('http://10.30.245.243:5000/api/employee/complete', {
+      const response = await fetch('http://localhost:5000/api/employee/complete', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -229,7 +229,7 @@ startServing: async (ticketId) => {
 
     console.log('▶️ Start serving ticket:', ticketId);
     
-    const response = await fetch('http://10.30.245.243:5000/api/employee/start-serving', {
+    const response = await fetch('http://localhost:5000/api/employee/start-serving', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -251,7 +251,7 @@ startServing: async (ticketId) => {
   getEmployeeDashboard: async () => {
     try {
       const token = getToken();
-      const response = await fetch('http://10.30.245.243:5000/api/employee/dashboard', {
+      const response = await fetch('http://localhost:5000/api/employee/dashboard', {
         headers: {
           'Authorization': token ? `Bearer ${token}` : ''
         }
@@ -268,7 +268,7 @@ startServing: async (ticketId) => {
   getCurrentTicket: async (counterId) => {
     try {
       const token = getToken();
-      const response = await fetch(`http://10.30.245.243:5000/api/employee/ticket/current?counterId=${counterId}`, {
+      const response = await fetch(`http://localhost:5000/api/employee/ticket/current?counterId=${counterId}`, {
         headers: {
           'Authorization': token ? `Bearer ${token}` : ''
         }
@@ -293,7 +293,7 @@ startServing: async (ticketId) => {
         return { success: false, error: 'No token' };
       }
 
-      const response = await fetch(`http://10.30.245.243:5000/api/employee/counter/${employeeId}`, {
+      const response = await fetch(`http://localhost:5000/api/employee/counter/${employeeId}`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -314,7 +314,7 @@ startServing: async (ticketId) => {
   transferTicket: async (ticketId, newServiceCode, reason = '') => {
     try {
       const token = getToken();
-      const response = await fetch('http://10.30.245.243:5000/api/tickets/transfer', {
+      const response = await fetch('http://localhost:5000/api/tickets/transfer', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -338,7 +338,7 @@ startServing: async (ticketId) => {
   prioritizeTicket: async (ticketId, priority, reason = '') => {
     try {
       const token = getToken();
-      const response = await fetch(`http://10.30.245.243:5000/api/priority/prioritize/${ticketId}`, {
+      const response = await fetch(`http://localhost:5000/api/priority/prioritize/${ticketId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

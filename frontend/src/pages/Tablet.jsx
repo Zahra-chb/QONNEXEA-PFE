@@ -14,7 +14,7 @@ const Tablet = () => {
   const [error, setError] = useState('');
 
   // Your actual IP
-const computerIP = '10.30.245.243';
+const computerIP = 'localhost';
   const qrUrl = `http://${computerIP}:3000/qonnexea`;
 
   // Load services from API

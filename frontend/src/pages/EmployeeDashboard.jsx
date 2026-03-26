@@ -162,7 +162,7 @@ const EmployeeDashboard = () => {
 
   // Connexion WebSocket
   useEffect(() => {
-    const socketUrl = 'http://10.30.245.243:5000';
+    const socketUrl = 'http://localhost:5000';
     const newSocket = io(socketUrl, {
       transports: ['websocket', 'polling'],
       withCredentials: true

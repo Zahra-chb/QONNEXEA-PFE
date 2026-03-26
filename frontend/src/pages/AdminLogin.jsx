@@ -21,7 +21,7 @@ const AdminLogin = ({ onLogin }) => {
       const email = username.includes('@') ? username : `${username}@bank.com`;
       
       // Utiliser fetch directement au lieu de authService.login
-      const response = await fetch('http://10.254.49.248:5000/api/auth/login', {
+      const response = await fetch('http://localhost:5000/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })

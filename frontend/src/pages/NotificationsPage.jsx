@@ -19,7 +19,7 @@ const NotificationsPage = () => {
     try {
       setLoading(true);
       const token = authService.getToken();
-      const response = await fetch('http://10.254.49.248:5000/api/notifications', {
+      const response = await fetch('http://localhost:5000/api/notifications', {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await response.json();
@@ -62,7 +62,7 @@ const NotificationsPage = () => {
   const handleMarkAsRead = async (id) => {
     try {
       const token = authService.getToken();
-      await fetch(`http://10.254.49.248:5000/api/notifications/${id}/read`, {
+      await fetch(`http://localhost:5000/api/notifications/${id}/read`, {
         method: 'PUT',
         headers: { 
           'Authorization': `Bearer ${token}`,
@@ -81,7 +81,7 @@ const NotificationsPage = () => {
       const token = authService.getToken();
       console.log('🔑 Token:', token);
       
-      const response = await fetch('http://10.254.49.248:5000/api/notifications/read-all', {
+      const response = await fetch('http://localhost:5000/api/notifications/read-all', {
         method: 'PUT',
         headers: { 
           'Authorization': `Bearer ${token}`,
