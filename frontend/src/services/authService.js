@@ -1,7 +1,7 @@
 // frontend/src/services/authService.js
 
 // CHANGE THIS LINE:
-const API_URL = 'http://10.72.3.248:5000/api';
+const API_URL = 'http://loclhost:5000/api';
 const TOKEN_KEY = 'auth_token';
 const USER_KEY = 'user_data';
 
