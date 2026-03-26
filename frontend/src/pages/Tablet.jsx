@@ -15,11 +15,6 @@ const Tablet = () => {
   const [error, setError] = useState('');
   const [qrUrl, setQrUrl] = useState('');
 
-<<<<<<< HEAD
-  // Your actual IP
-const computerIP = 'localhost';
-  const qrUrl = `http://${computerIP}:3000/qonnexea`;
-=======
   // Initialize QR service
   useEffect(() => {
     // Start auto-refresh
@@ -37,7 +32,6 @@ const computerIP = 'localhost';
       qrService.stopAutoRefresh();
     };
   }, []);
->>>>>>> 459ff8581d3cbae543426f7f4909963013e3df60
 
   // Load services from API
   useEffect(() => {
