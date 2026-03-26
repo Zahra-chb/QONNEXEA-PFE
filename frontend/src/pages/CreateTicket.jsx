@@ -7,9 +7,9 @@ import './CreateTicket.css';
 
 const CreateTicket = () => {
   const navigate = useNavigate();
-  const [selectedService, setSelectedService] = useState(null);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -18,12 +18,14 @@ const CreateTicket = () => {
         setLoading(true);
         const response = await ticketService.getServices();
         
-        if (response.success && response.services) {
+        if (response.success && response.services && response.services.length > 0) {
           setServices(response.services);
+          setError('');
+        } else {
+          setError('No services available');
         }
       } catch (err) {
-        console.error('Error loading services:', err);
-        setError('Cannot connect to server');
+        setError('Cannot connect to backend. Please make sure it is running.');
       } finally {
         setLoading(false);
       }
@@ -31,6 +33,47 @@ const CreateTicket = () => {
 
     loadServices();
   }, []);
+
+// In handleServiceClick function, add localStorage save:
+
+const handleServiceClick = async (service) => {
+  if (creating) return;
+  
+  try {
+    setCreating(true);
+    setError('');
+    
+    const response = await ticketService.createNormalTicket(
+      service.name,
+      'Mobile User',
+      'virtual'
+    );
+    
+    if (response.success && response.ticket) {
+      // ✅ SAVE TICKET TO LOCALSTORAGE
+      const ticketToSave = {
+        id: response.ticket.id,
+        number: response.ticket.number,
+        service: response.ticket.service,
+        service_code: service.name,
+        position_in_queue: response.ticket.position_in_queue || 1,
+        estimated_wait: response.ticket.estimated_wait,
+        code: service.name,
+        ticket_number: response.ticket.number
+      };
+      
+      localStorage.setItem('currentTicket', JSON.stringify(ticketToSave));
+      
+      navigate('/queue', { state: { ticket: response.ticket } });
+    } else {
+      setError(response.error || 'Error creating ticket');
+    }
+  } catch (err) {
+    setError('Failed to create ticket. Please try again.');
+  } finally {
+    setCreating(false);
+  }
+};
 
   const getServiceDisplay = (serviceCode) => {
     const serviceMap = {
@@ -44,51 +87,26 @@ const CreateTicket = () => {
     return serviceMap[serviceCode] || { name: serviceCode, icon: '🏢', time: '15 min' };
   };
 
-  const handleCreateTicket = async () => {
-    if (!selectedService) {
-      alert('Please select a service');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      
-      const response = await ticketService.createNormalTicket(
-        selectedService.name,
-        'Mobile User',
-        'virtual'
-      );
-      
-      if (response.success && response.ticket) {
-        navigate('/queue', { 
-          state: { 
-            ticket: {
-              id: response.ticket.id,
-              number: response.ticket.number,
-              service: getServiceDisplay(selectedService.name).name,
-              code: selectedService.name,
-              estimated_wait: response.ticket.estimated_wait || 15,
-              position: 3 // You'll get this from API
-            }
-          }
-        });
-      } else {
-        alert('Error creating ticket: ' + (response.error || 'Unknown error'));
-      }
-    } catch (err) {
-      console.error('Error:', err);
-      setError('Error creating ticket');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const getSortedServices = () => {
+  const sortedServices = () => {
     const order = ['A', 'W', 'D', 'L', 'C', 'XCH'];
     return [...services].sort((a, b) => {
       return order.indexOf(a.name) - order.indexOf(b.name);
     });
   };
+
+  if (loading) {
+    return (
+      <div className="create-ticket-page">
+        <div className="create-ticket-header">
+          <span className="logo">AGB</span>
+          <span className="agency">Loading...</span>
+        </div>
+        <div className="create-ticket-content">
+          <div className="loading-spinner">Loading services...</div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="create-ticket-page">
@@ -100,19 +118,39 @@ const CreateTicket = () => {
       <div className="create-ticket-content">
         <h1 className="page-title">Choose Your Service</h1>
 
-        {error && <div className="error-message">{error}</div>}
+        {error && (
+          <div className="error-message">
+            {error}
+            <button 
+              onClick={() => setError('')}
+              style={{
+                marginLeft: '10px',
+                background: 'none',
+                border: 'none',
+                color: '#D71920',
+                cursor: 'pointer',
+                fontWeight: 'bold'
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
-        {loading ? (
-          <div className="loading-spinner">Loading services...</div>
+        {services.length === 0 ? (
+          <div className="error-message">
+            No services available. Please check backend.
+          </div>
         ) : (
           <div className="services-grid">
-            {getSortedServices().map((service) => {
+            {sortedServices().map((service) => {
               const display = getServiceDisplay(service.name);
               return (
                 <button
                   key={service.id}
-                  onClick={() => setSelectedService(service)}
-                  className={`service-card ${selectedService?.id === service.id ? 'selected' : ''}`}
+                  onClick={() => handleServiceClick(service)}
+                  className="service-card"
+                  disabled={creating}
                 >
                   <span className="service-icon">{display.icon}</span>
                   <span className="service-name">{display.name}</span>
@@ -124,14 +162,6 @@ const CreateTicket = () => {
         )}
 
         <div className="action-buttons">
-          <button
-            onClick={handleCreateTicket}
-            className="create-btn"
-            disabled={!selectedService || loading}
-          >
-            {loading ? 'Creating...' : 'Get Your Virtual Ticket +'}
-          </button>
-
           <button onClick={() => navigate('/qonnexea')} className="cancel-link">
             Cancel
           </button>

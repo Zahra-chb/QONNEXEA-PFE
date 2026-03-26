@@ -22,6 +22,7 @@ const { User, Service, Ticket, Counter } = require('./models');
 const employeeRoutes = require('./routes/employeeRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const notificationScheduler = require('./services/notificationScheduler');
+const TicketCleanupService = require('./services/ticketCleanupService');
 const vipRoutes = require('./routes/vipRoutes');
 const queueRoutes = require('./routes/queueRoutes');
 const statsRoutes = require('./routes/statsRoutes');
@@ -100,14 +101,13 @@ const broadcastTicketUpdate = async (ticketNumber) => {
     
     if (!ticket) return;
     
-    // Calculate real-time position
-    const position = await Ticket.count({
-      where: {
-        service_id: ticket.service_id,
-        status: 'waiting',
-        createdAt: { [Op.lt]: ticket.createdAt }
-      }
-    }) + 1;
+   // Calculate real-time position - GLOBALEMENT
+const position = await Ticket.count({
+  where: {
+    status: 'waiting',
+    createdAt: { [Op.lt]: ticket.createdAt }
+  }
+}) + 1;
     
     // Calculate wait time based on actual queue
     const waitingTickets = await Ticket.findAll({
@@ -206,11 +206,13 @@ const corsOptions = {
     'http://127.0.0.1:3001',
     'http://10.30.245.243:3000',
     'http://10.30.245.243:3001',
-    'http://10.24.11.243:3000',
-    'http://10.24.11.243:3001',
+    'http://10.91.44.243:3000',        // ← ADD YOUR IP HERE
+    'http://10.91.44.243:3001',        // ← ADD YOUR IP HERE
     'http://10.158.95.243:3000',
     'http://10.158.95.243:3001',
-    'http://192.168.1.100:3000',  // Vous pouvez ajouter d'autres IP si besoin
+    'http://10.24.11.243:3000',
+    'http://10.24.11.243:3001',
+    'http://192.168.1.100:3000',
     'http://192.168.1.100:3001'
   ],
   credentials: true,
@@ -342,6 +344,11 @@ app.use('/api/employee', (req, res, next) => {
   next();
 });
 
+app.use('/api/admin', (req, res, next) => {
+  console.log('🔓 Admin route accessed - bypassing auth');
+  next();
+});
+
 // ==================== ROUTES DE BASE ====================
 app.get('/', (req, res) => {
   res.json({ 
@@ -459,7 +466,11 @@ const { Survey, Agency } = require('./models');
 const { Op } = require('sequelize');
 
 // ==================== ROUTES D'API ====================
-
+// 🔓 TEMPORARY BYPASS - Must be BEFORE the actual routes
+app.use('/api/admin', (req, res, next) => {
+  console.log('🔓 Admin route accessed - bypassing auth');
+  next();
+});
 // Routes publiques
 app.use('/api/public', publicRoutes);
 app.use('/api/faq', faqRoutes);
@@ -536,14 +547,17 @@ app.get('/api/counters', async (req, res) => {
 
 // Create normal ticket (physical or virtual)
 // ==================== TICKET GENERATION ====================
+// In server.js - Replace the /api/tickets/generate endpoint with this enhanced version
+
 app.post('/api/tickets/generate', async (req, res) => {
   try {
     const { serviceCode, customerName, ticketType } = req.body;
+    
     console.log('='.repeat(50));
     console.log('📝 TICKET CREATION ATTEMPT');
     console.log('Service Code:', serviceCode);
     console.log('Customer Name:', customerName);
-    console.log('Ticket Type RECEIVED:', ticketType);
+    console.log('Ticket Type:', ticketType);
     console.log('='.repeat(50));
 
     if (!serviceCode) {
@@ -565,74 +579,69 @@ app.post('/api/tickets/generate', async (req, res) => {
       });
     }
 
-    // Generate ticket number
-     // Generate ticket number - GLOBAL SEQUENCE (resets at 100)
-const today = new Date();
-today.setHours(0, 0, 0, 0);
-const tomorrow = new Date(today);
-tomorrow.setDate(tomorrow.getDate() + 1);
+    // Generate ticket number with proper sequence
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
 
-// Get the LAST ticket of the day (ANY service)
-const lastTicket = await Ticket.findOne({
-  where: {
-    createdAt: { [Op.between]: [today, tomorrow] }
-  },
-  order: [['createdAt', 'DESC']]
-});
+    // Get the LAST ticket of the day (ANY service)
+    const lastTicket = await Ticket.findOne({
+      where: {
+        createdAt: { [Op.between]: [today, tomorrow] }
+      },
+      order: [['createdAt', 'DESC']]
+    });
 
-let globalSeqNumber = 1;
-if (lastTicket && lastTicket.ticket_number) {
-  // Extract the number part from any ticket (A001, W002, D003, etc.)
-  const match = lastTicket.ticket_number.match(/\d+$/);
-  if (match) {
-    globalSeqNumber = parseInt(match[0]) + 1;
-    // Reset to 1 if we reach 101 (since we want 1-100)
-    if (globalSeqNumber > 100) {
-      globalSeqNumber = 1;
+    let globalSeqNumber = 1;
+    if (lastTicket && lastTicket.ticket_number) {
+      const match = lastTicket.ticket_number.match(/\d+$/);
+      if (match) {
+        globalSeqNumber = parseInt(match[0]) + 1;
+        // Reset to 1 if we reach 101 (since we want 1-100)
+        if (globalSeqNumber > 100) {
+          globalSeqNumber = 1;
+        }
+      }
     }
-  }
-}
 
-// Format with leading zeros (001, 002, etc.)
-const seqPadded = globalSeqNumber.toString().padStart(3, '0');
-const ticketNumber = `${serviceCode}${seqPadded}`;
-
-console.log(`📊 Global sequence number: ${globalSeqNumber} (padded: ${seqPadded})`);
-
-    // Count waiting tickets
-    // Count ALL waiting tickets (global queue)
-const totalWaitingCount = await Ticket.count({
-  where: {
-    status: 'waiting'
-  }
-});
-
-// Count waiting tickets for this specific service
-const serviceWaitingCount = await Ticket.count({
-  where: {
-    service_id: service.id,
-    status: 'waiting'
-  }
-});
-
-// Estimated wait based on position in service queue
-const estimatedWait = (serviceWaitingCount + 1) * (service.estimated_time || 15);
-
-console.log(`📊 Global waiting: ${totalWaitingCount}, Service waiting: ${serviceWaitingCount}`);
-
-    // IMPORTANT: This is the fix - explicitly set ticket_type
-    let finalTicketType = 'virtual'; // default
+    // Check if ticket number already exists for today
+    let ticketNumber = `${serviceCode}${globalSeqNumber.toString().padStart(3, '0')}`;
+    let existingTicket = await Ticket.findOne({ where: { ticket_number: ticketNumber } });
+    let attempts = 0;
     
-    // Check if ticketType exists and is 'physical'
-    if (ticketType === 'physical') {
-      finalTicketType = 'physical';
-      console.log('✅ Setting ticket type to: physical');
-    } else {
-      console.log('⚠️ Using default ticket type: virtual');
+    // If ticket number exists, try next numbers
+    while (existingTicket && attempts < 100) {
+      globalSeqNumber++;
+      if (globalSeqNumber > 100) globalSeqNumber = 1;
+      ticketNumber = `${serviceCode}${globalSeqNumber.toString().padStart(3, '0')}`;
+      existingTicket = await Ticket.findOne({ where: { ticket_number: ticketNumber } });
+      attempts++;
     }
+
+    if (existingTicket) {
+      return res.status(500).json({
+        success: false,
+        error: 'Unable to generate unique ticket number. Please try again.'
+      });
+    }
+
+    console.log(`📊 Generated ticket number: ${ticketNumber}`);
+
+    // Count waiting tickets for this service
+    const serviceWaitingCount = await Ticket.count({
+      where: {
+        service_id: service.id,
+        status: 'waiting'
+      }
+    });
+
+    // Estimated wait based on position in service queue
+    const estimatedWait = (serviceWaitingCount + 1) * (service.estimated_time || 15);
+    const finalTicketType = ticketType === 'physical' ? 'physical' : 'virtual';
 
     // Create ticket with explicit ticket_type
-    const ticketData = {
+    const ticket = await Ticket.create({
       ticket_number: ticketNumber,
       service_id: service.id,
       status: 'waiting',
@@ -643,12 +652,8 @@ console.log(`📊 Global waiting: ${totalWaitingCount}, Service waiting: ${servi
       estimated_wait_time: estimatedWait,
       createdAt: new Date(),
       updatedAt: new Date(),
-      ticket_type: finalTicketType  // ← THIS IS THE KEY LINE
-    };
-    
-    console.log('📦 Saving to database:', JSON.stringify(ticketData, null, 2));
-    
-    const ticket = await Ticket.create(ticketData);
+      ticket_type: finalTicketType
+    });
     
     console.log('✅ Ticket saved! ID:', ticket.id);
     console.log('✅ Ticket type in database:', ticket.ticket_type);
@@ -674,15 +679,26 @@ console.log(`📊 Global waiting: ${totalWaitingCount}, Service waiting: ${servi
         priority: 'normal',
         estimated_wait: estimatedWait,
         created_at: ticket.createdAt,
-        type: ticket.ticket_type  // Return the type
+        type: ticket.ticket_type
       }
     });
 
   } catch (error) {
     console.error('❌ ERROR:', error);
+    
+    // Handle specific Sequelize errors
+    if (error.name === 'SequelizeUniqueConstraintError') {
+      return res.status(409).json({
+        success: false,
+        error: 'Ticket number already exists. Please try again.',
+        details: error.errors?.map(e => e.message)
+      });
+    }
+    
     res.status(500).json({
       success: false,
-      error: error.message
+      error: error.message,
+      details: error.errors?.map(e => e.message)
     });
   }
 });
@@ -1204,11 +1220,12 @@ app.get('/api/tickets/queue', async (req, res) => {
     
     const count = await Ticket.count({ where });
     
+    // ✅ CHANGE DE 5 À 50 POUR VOIR TOUS LES TICKETS
     const nextTickets = await Ticket.findAll({
       where,
       include: [{ model: Service, as: 'ticketService' }],
       order: [['createdAt', 'ASC']],
-      limit: 5
+      limit: 50  // ← ICI
     });
     
     const activeCounters = await Counter.count({
@@ -1226,6 +1243,7 @@ app.get('/api/tickets/queue', async (req, res) => {
         next_tickets: nextTickets.map(t => ({
           number: t.ticket_number,
           service: t.ticketService?.name,
+          ticket_type: t.ticket_type,  // ← AJOUTE ÇA
           waiting_since: t.createdAt
         })),
         estimated_wait: count * 10,
@@ -1464,23 +1482,16 @@ app.get('/api/tickets/:id/position', async (req, res) => {
       });
     }
     
+    // ✅ Compter TOUS les tickets en attente, PAS SEULEMENT ceux du même service
     const position = await Ticket.count({
       where: {
-        service_id: ticket.service_id,
         status: 'waiting',
-        [Op.or]: [
-          { priority: { [Op.gt]: ticket.priority } },
-          {
-            priority: ticket.priority,
-            createdAt: { [Op.lt]: ticket.createdAt }
-          }
-        ]
+        createdAt: { [Op.lt]: ticket.createdAt }
       }
     }) + 1;
     
     const totalInQueue = await Ticket.count({
       where: {
-        service_id: ticket.service_id,
         status: 'waiting'
       }
     });
@@ -1902,6 +1913,7 @@ app.get('/api/employee/counters/status', async (req, res) => {
 // ==================== MISSING ADMIN ROUTES ====================
 
 // Get all agencies
+// Get all agencies (exists)
 app.get('/api/admin/agencies', async (req, res) => {
   try {
     const agencies = await Agency.findAll();
@@ -1910,6 +1922,7 @@ app.get('/api/admin/agencies', async (req, res) => {
     res.status(500).json({ success: false, error: error.message });
   }
 });
+
 
 // Create agency
 app.post('/api/admin/agencies', async (req, res) => {
@@ -2051,6 +2064,205 @@ app.use('*', (req, res) => {
   });
 });
 
+// ==================== MISSING ADMIN ROUTES ====================
+
+// Get all services (admin)
+app.get('/api/admin/services', async (req, res) => {
+  try {
+    const services = await Service.findAll({
+      order: [['code', 'ASC']]
+    });
+    res.json({ success: true, services: services });
+  } catch (error) {
+    console.error('Error in /api/admin/services:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Get all counters (MISSING)
+app.get('/api/admin/counters', async (req, res) => {
+  try {
+    const counters = await Counter.findAll({
+      order: [['number', 'ASC']]
+    });
+    res.json({ success: true, counters: counters });
+  } catch (error) {
+    console.error('Error in /api/admin/counters:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Get all users (MISSING)
+app.get('/api/admin/users', async (req, res) => {
+  try {
+    const users = await User.findAll({
+      attributes: { exclude: ['password'] },
+      order: [['createdAt', 'DESC']]
+    });
+    res.json({ success: true, data: { users: users } });
+  } catch (error) {
+    console.error('Error in /api/admin/users:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+
+// Create service (admin)
+app.post('/api/admin/services', async (req, res) => {
+  try {
+    const { code, name, estimated_time } = req.body;
+    const { v4: uuidv4 } = require('uuid');
+    
+    const service = await Service.create({
+      id: uuidv4(),
+      code,
+      name,
+      estimated_time: estimated_time || 15,
+      is_active: true,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    });
+    res.status(201).json({ success: true, service });
+  } catch (error) {
+    console.error('Error creating service:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Create counter (admin)
+app.post('/api/admin/counters', async (req, res) => {
+  try {
+    const { number, name, location } = req.body;
+    const { v4: uuidv4 } = require('uuid');
+    
+    const counter = await Counter.create({
+      id: uuidv4(),
+      number,
+      name: name || `Counter ${number}`,
+      location: location || 'Main Hall',
+      status: 'inactive',
+      is_active: true,
+      services: [],
+      createdAt: new Date(),
+      updatedAt: new Date()
+    });
+    res.status(201).json({ success: true, counter });
+  } catch (error) {
+    console.error('Error creating counter:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Create user (admin)
+app.post('/api/admin/users', async (req, res) => {
+  try {
+    const { email, password, first_name, last_name, role, phone } = req.body;
+    const { v4: uuidv4 } = require('uuid');
+    const bcrypt = require('bcryptjs');
+    
+    const hashedPassword = await bcrypt.hash(password || '123456', 10);
+    
+    const user = await User.create({
+      id: uuidv4(),
+      email,
+      password: hashedPassword,
+      first_name,
+      last_name,
+      role: role || 'employee',
+      phone: phone || null,
+      is_active: true,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    });
+    
+    const userResponse = user.toJSON();
+    delete userResponse.password;
+    
+    res.status(201).json({ success: true, user: userResponse });
+  } catch (error) {
+    console.error('Error creating user:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Update user (admin)
+app.put('/api/admin/users/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body;
+    
+    const user = await User.findByPk(id);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'User not found' });
+    }
+    
+    await user.update(updates);
+    
+    const userResponse = user.toJSON();
+    delete userResponse.password;
+    
+    res.json({ success: true, user: userResponse });
+  } catch (error) {
+    console.error('Error updating user:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Delete user (admin)
+app.delete('/api/admin/users/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const user = await User.findByPk(id);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'User not found' });
+    }
+    
+    await user.destroy();
+    res.json({ success: true, message: 'User deleted' });
+  } catch (error) {
+    console.error('Error deleting user:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Update counter (admin)
+app.put('/api/admin/counters/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body;
+    
+    const counter = await Counter.findByPk(id);
+    if (!counter) {
+      return res.status(404).json({ success: false, error: 'Counter not found' });
+    }
+    
+    await counter.update(updates);
+    res.json({ success: true, counter });
+  } catch (error) {
+    console.error('Error updating counter:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Delete counter (admin)
+app.delete('/api/admin/counters/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const counter = await Counter.findByPk(id);
+    if (!counter) {
+      return res.status(404).json({ success: false, error: 'Counter not found' });
+    }
+    
+    await counter.destroy();
+    res.json({ success: true, message: 'Counter deleted' });
+  } catch (error) {
+    console.error('Error deleting counter:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // ==================== GLOBAL ERROR HANDLER ====================
 app.use((err, req, res, next) => {
   console.error('🚨 Server error:', err.stack);
@@ -2083,6 +2295,8 @@ async function startServer() {
         console.log('⚠️ Continuing with existing schema...');
       }
     }
+     TicketCleanupService.start();
+    console.log('🧹 Ticket cleanup service started - cancels tickets older than 24 hours');
 
     startMissedTicketMonitor();
 
@@ -2271,6 +2485,111 @@ app.put('/api/admin/services/:id', async (req, res) => {
       success: false,
       error: error.message
     });
+  }
+});
+
+// ==================== TICKET CLEANUP ENDPOINTS ====================
+
+// Get cleanup service status
+app.get('/api/admin/tickets/cleanup-status', async (req, res) => {
+  try {
+    const stats = await TicketCleanupService.getCleanupStats();
+    res.json({
+      success: true,
+      data: stats
+    });
+  } catch (error) {
+    console.error('❌ Error getting cleanup status:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Manually trigger cleanup
+app.post('/api/admin/tickets/cleanup', async (req, res) => {
+  try {
+    const result = await TicketCleanupService.cleanupOldTickets();
+    res.json(result);
+  } catch (error) {
+    console.error('❌ Error during manual cleanup:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Configure cleanup service
+app.post('/api/admin/tickets/cleanup-config', async (req, res) => {
+  try {
+    const { lifetimeHours, intervalMinutes } = req.body;
+    
+    if (lifetimeHours && (lifetimeHours < 1 || lifetimeHours > 168)) {
+      return res.status(400).json({
+        success: false,
+        error: 'lifetimeHours must be between 1 and 168 hours'
+      });
+    }
+    
+    if (intervalMinutes && (intervalMinutes < 5 || intervalMinutes > 1440)) {
+      return res.status(400).json({
+        success: false,
+        error: 'intervalMinutes must be between 5 and 1440 minutes'
+      });
+    }
+    
+    TicketCleanupService.setConfig(
+      lifetimeHours || 24,
+      intervalMinutes || 60
+    );
+    
+    res.json({
+      success: true,
+      message: 'Cleanup service configured',
+      config: {
+        lifetime_hours: TicketCleanupService.ticketLifetimeHours,
+        interval_minutes: TicketCleanupService.intervalMinutes
+      }
+    });
+  } catch (error) {
+    console.error('❌ Error configuring cleanup:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+// TEMPORARY - Add this endpoint to create VIP user
+app.post('/api/create-vip', async (req, res) => {
+  try {
+    const bcrypt = require('bcryptjs');
+    const { v4: uuidv4 } = require('uuid');
+    
+    // Delete existing VIP user
+    await User.destroy({ where: { email: 'vip1@agb.dz' } });
+    
+    // Hash the password
+    const hashedPassword = await bcrypt.hash('1234', 10);
+    
+    // Create VIP user
+    const vipUser = await User.create({
+      id: uuidv4(),
+      email: 'vip1@agb.dz',
+      password: hashedPassword,
+      first_name: 'VIP',
+      last_name: 'Client',
+      role: 'vip_client',
+      is_vip: 1,
+      is_active: 1,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    });
+    
+    res.json({
+      success: true,
+      message: 'VIP user created successfully',
+      user: {
+        email: vipUser.email,
+        role: vipUser.role,
+        is_vip: vipUser.is_vip
+      }
+    });
+  } catch (error) {
+    console.error('Error creating VIP:', error);
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 

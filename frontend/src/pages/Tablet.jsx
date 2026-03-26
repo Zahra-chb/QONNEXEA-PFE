@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ticketService from '../services/ticketService';
+import qrService from '../services/qrService';
 import './Tablet.css';
 
 const Tablet = () => {
@@ -12,10 +13,31 @@ const Tablet = () => {
   const [loading, setLoading] = useState(true);
   const [creatingTicket, setCreatingTicket] = useState(false);
   const [error, setError] = useState('');
+  const [qrUrl, setQrUrl] = useState('');
 
+<<<<<<< HEAD
   // Your actual IP
 const computerIP = 'localhost';
   const qrUrl = `http://${computerIP}:3000/qonnexea`;
+=======
+  // Initialize QR service
+  useEffect(() => {
+    // Start auto-refresh
+    qrService.startAutoRefresh();
+    
+    // Set initial QR URL
+    setQrUrl(qrService.getCurrentQRUrl());
+    
+    // Listen for token changes
+    qrService.addListener((newToken) => {
+      setQrUrl(qrService.getCurrentQRUrl());
+    });
+    
+    return () => {
+      qrService.stopAutoRefresh();
+    };
+  }, []);
+>>>>>>> 459ff8581d3cbae543426f7f4909963013e3df60
 
   // Load services from API
   useEffect(() => {
@@ -65,8 +87,6 @@ const computerIP = 'localhost';
 
   const t = content[language];
 
-  // ====== ALL FUNCTION DEFINITIONS ======
-
   // Get display name for service based on code
   const getServiceDisplayName = (code) => {
     const serviceNames = {
@@ -97,14 +117,14 @@ const computerIP = 'localhost';
   // Get wait time display
   const getWaitTimeDisplay = (code) => {
     const baseTimes = {
-      'A': 30,
-      'W': 5,
-      'D': 10,
-      'L': 45,
-      'C': 20,
-      'XCH': 20
+      'A': 10,
+      'W': 3,
+      'D': 5,
+      'L': 20,
+      'C': 10,
+      'XCH': 5
     };
-    const baseTime = baseTimes[code] || 15;
+    const baseTime = baseTimes[code] || 5;
     return `${baseTime}-${baseTime * 2}`;
   };
 
@@ -116,31 +136,21 @@ const computerIP = 'localhost';
     });
   };
 
-  // ====== HANDLE PHYSICAL TICKET FUNCTION WITH DEBUG LOGS ======
+  // Handle physical ticket creation
   const handlePhysicalTicket = async (service) => {
     try {
       setCreatingTicket(true);
       setError('');
       
       const serviceCode = service.name;
-      console.log('========== PHYSICAL TICKET DEBUG ==========');
-      console.log('Service code:', serviceCode);
-      console.log('Ticket type to send: physical');
-      console.log('Service object:', service);
       
       const response = await ticketService.createNormalTicket(
         serviceCode, 
         'Walk-in Client',
-        'physical'  // ← THIS MUST BE EXACTLY 'physical'
+        'physical'
       );
       
-      console.log('Response received:', response);
-      console.log('==========================================');
-      
       if (response.success && response.ticket) {
-        console.log('✅ Ticket created successfully!');
-        console.log('Ticket type from response:', response.ticket.type);
-        
         navigate('/physical-ticket', { 
           state: { 
             ticket: {
@@ -156,17 +166,13 @@ const computerIP = 'localhost';
         });
       } else {
         setError('Error creating ticket: ' + (response.error || 'Unknown error'));
-        console.error('❌ Ticket creation failed:', response.error);
       }
     } catch (error) {
-      console.error('❌ Error creating physical ticket:', error);
       setError('Failed to create ticket. Please try again.');
     } finally {
       setCreatingTicket(false);
     }
   };
-
-  // ====== JSX RETURN ======
 
   return (
     <div className="tablet-container">

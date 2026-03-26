@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import authService from '../services/authService';
 import './EmployeeLogin.css';
 
 const EmployeeLogin = ({ onLogin }) => {
@@ -13,38 +12,37 @@ const EmployeeLogin = ({ onLogin }) => {
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
-  e.preventDefault();
-  setLoading(true);
-  setError('');
+    e.preventDefault();
+    setLoading(true);
+    setError('');
 
-  try {
-    console.log('📤 Submitting login form...');
-    const response = await authService.login(email, password);
-    console.log('📥 Login response:', response);
-    
-    if (response.success) {
-      const user = response.user;
-      console.log('✅ Login successful for user:', user);
+    try {
+      const response = await fetch('http://localhost:5000/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
       
-      if (['employee', 'admin', 'super_admin'].includes(user.role)) {
+      const data = await response.json();
+      
+      if (data.success && data.token) {
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.user));
+        
         if (onLogin) {
-          onLogin(user);
+          onLogin(data.user);
         }
+        
         navigate('/employee');
       } else {
-        setError('This account does not have employee privileges');
-        authService.logout();
+        setError(data.error || 'Invalid email or password');
+        setLoading(false);
       }
-    } else {
-      setError(response.error || 'Invalid email or password');
+    } catch (err) {
+      setError('Connection error: ' + err.message);
+      setLoading(false);
     }
-  } catch (err) {
-    console.error('❌ Login error:', err);
-    setError('Login failed. Please try again.');
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   return (
     <div className="employee-login-container">

@@ -1,9 +1,17 @@
 // frontend/src/services/ticketService.js
 
-// IMPORTS
-import api from './api';
+// Helper function to get the correct backend URL dynamically
+const getBackendUrl = () => {
+  const hostname = window.location.hostname;
+  // If accessing via localhost, use localhost
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    return 'http://localhost:5000';
+  }
+  // Otherwise use the same IP that was used to access the frontend
+  return `http://${hostname}:5000`;
+};
 
-// Fonction simple pour récupérer le token
+// Helper function to get token
 const getToken = () => {
   return localStorage.getItem('auth_token') || localStorage.getItem('token') || '';
 };
@@ -12,26 +20,33 @@ const ticketService = {
   // Get all services
   getServices: async () => {
     try {
-      console.log('Fetching services from API...');
-      const response = await api.get('/services');
-      return response;
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/services`);
+      const data = await response.json();
+      return data;
     } catch (error) {
-      console.error('Error getting services:', error);
-      return { success: false, error: error.message };
+      return { success: false, error: error.message, services: [] };
     }
   },
 
   // Create normal ticket
   createNormalTicket: async (serviceCode, customerName = 'Customer', ticketType = 'virtual') => {
     try {
-      const response = await api.post('/tickets/generate', {
-        serviceCode,
-        customerName,
-        ticketType
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/tickets/generate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          serviceCode,
+          customerName,
+          ticketType
+        })
       });
-      return response;
+      const data = await response.json();
+      return data;
     } catch (error) {
-      console.error('❌ Error creating ticket:', error);
       return { success: false, error: error.message };
     }
   },
@@ -40,7 +55,8 @@ const ticketService = {
   createVIPTicket: async (serviceCode, vipCode, customerName = 'VIP Client') => {
     try {
       const token = getToken();
-      const response = await fetch('http://localhost:5000/api/tickets/vip/generate', {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/tickets/vip/generate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -55,7 +71,6 @@ const ticketService = {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('Error creating VIP ticket:', error);
       return { success: false, error: error.message };
     }
   },
@@ -64,7 +79,8 @@ const ticketService = {
   bookVIPAppointment: async (serviceCode, appointmentTime, vipCode, reason = '') => {
     try {
       const token = getToken();
-      const response = await fetch('http://localhost:5000/api/tickets/vip-appointment', {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/tickets/vip-appointment`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -80,7 +96,6 @@ const ticketService = {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('Error booking appointment:', error);
       return { success: false, error: error.message };
     }
   },
@@ -88,11 +103,12 @@ const ticketService = {
   // Get queue status
   getQueueStatus: async (serviceCode = null) => {
     try {
-      const url = serviceCode ? `/tickets/queue?serviceCode=${serviceCode}` : '/tickets/queue';
-      const response = await api.get(url);
-      return response;
+      const backendUrl = getBackendUrl();
+      const url = serviceCode ? `/api/tickets/queue?serviceCode=${serviceCode}` : '/api/tickets/queue';
+      const response = await fetch(`${backendUrl}${url}`);
+      const data = await response.json();
+      return data;
     } catch (error) {
-      console.error('Error getting queue status:', error);
       return { success: false, error: error.message };
     }
   },
@@ -100,10 +116,11 @@ const ticketService = {
   // Get ticket by ID
   getTicket: async (ticketId) => {
     try {
-      const response = await api.get(`/tickets/${ticketId}`);
-      return response;
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/tickets/${ticketId}`);
+      const data = await response.json();
+      return data;
     } catch (error) {
-      console.error('Error getting ticket:', error);
       return { success: false, error: error.message };
     }
   },
@@ -111,10 +128,11 @@ const ticketService = {
   // Get ticket position
   getTicketPosition: async (ticketId) => {
     try {
-      const response = await api.get(`/tickets/${ticketId}/position`);
-      return response;
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/tickets/${ticketId}/position`);
+      const data = await response.json();
+      return data;
     } catch (error) {
-      console.error('Error getting ticket position:', error);
       return { success: false, error: error.message };
     }
   },
@@ -123,7 +141,8 @@ const ticketService = {
   cancelTicket: async (ticketId, reason = '') => {
     try {
       const token = getToken();
-      const response = await fetch(`http://localhost:5000/api/tickets/${ticketId}/cancel`, {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/tickets/${ticketId}/cancel`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -134,7 +153,6 @@ const ticketService = {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('Error cancelling ticket:', error);
       return { success: false, error: error.message };
     }
   },
@@ -143,8 +161,9 @@ const ticketService = {
   getAllTickets: async (status = null, limit = 50) => {
     try {
       const token = getToken();
-      const url = status ? `/tickets?status=${status}&limit=${limit}` : `/tickets?limit=${limit}`;
-      const response = await fetch(`http://localhost:5000/api${url}`, {
+      const backendUrl = getBackendUrl();
+      const url = status ? `/api/tickets?status=${status}&limit=${limit}` : `/api/tickets?limit=${limit}`;
+      const response = await fetch(`${backendUrl}${url}`, {
         headers: {
           'Authorization': token ? `Bearer ${token}` : ''
         }
@@ -152,7 +171,6 @@ const ticketService = {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('Error getting all tickets:', error);
       return { success: false, error: error.message };
     }
   },
@@ -160,11 +178,12 @@ const ticketService = {
   // Get queue statistics
   getQueueStats: async (serviceCode = null) => {
     try {
-      const url = serviceCode ? `/queue/stats?service_code=${serviceCode}` : '/queue/stats';
-      const response = await api.get(url);
-      return response;
+      const backendUrl = getBackendUrl();
+      const url = serviceCode ? `/api/queue/stats?service_code=${serviceCode}` : '/api/queue/stats';
+      const response = await fetch(`${backendUrl}${url}`);
+      const data = await response.json();
+      return data;
     } catch (error) {
-      console.error('Error getting queue stats:', error);
       return { success: false, error: error.message };
     }
   },
@@ -173,12 +192,12 @@ const ticketService = {
   callNextTicket: async (counterId) => {
     try {
       const token = getToken();
-      
       if (!token) {
         return { success: false, error: 'No authentication token' };
       }
-
-      const response = await fetch('http://localhost:5000/api/employee/call-next', {
+      
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/employee/call-next`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -190,7 +209,6 @@ const ticketService = {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('❌ Error calling next ticket:', error);
       return { success: false, error: error.message };
     }
   },
@@ -199,7 +217,8 @@ const ticketService = {
   completeTicket: async (ticketId) => {
     try {
       const token = getToken();
-      const response = await fetch('http://localhost:5000/api/employee/complete', {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/employee/complete`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -210,48 +229,41 @@ const ticketService = {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('Error completing ticket:', error);
       return { success: false, error: error.message };
     }
   },
 
   // Start serving ticket (employee)
-  // frontend/src/services/ticketService.js
-
-// Start serving ticket (employee) - VERSION CORRIGÉE
-startServing: async (ticketId) => {
-  try {
-    const token = localStorage.getItem('auth_token') || localStorage.getItem('token');
-    
-    if (!token) {
-      return { success: false, error: 'No token' };
+  startServing: async (ticketId) => {
+    try {
+      const token = getToken();
+      if (!token) {
+        return { success: false, error: 'No token' };
+      }
+      
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/employee/start-serving`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ ticketId })
+      });
+      
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      return { success: false, error: error.message };
     }
-
-    console.log('▶️ Start serving ticket:', ticketId);
-    
-    const response = await fetch('http://localhost:5000/api/employee/start-serving', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ ticketId })
-    });
-    
-    const data = await response.json();
-    console.log('✅ Start serving response:', data);
-    return data;
-  } catch (error) {
-    console.error('Error starting service:', error);
-    return { success: false, error: error.message };
-  }
-},
+  },
 
   // Get employee dashboard
   getEmployeeDashboard: async () => {
     try {
       const token = getToken();
-      const response = await fetch('http://localhost:5000/api/employee/dashboard', {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/employee/dashboard`, {
         headers: {
           'Authorization': token ? `Bearer ${token}` : ''
         }
@@ -259,7 +271,6 @@ startServing: async (ticketId) => {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('Error getting employee dashboard:', error);
       return { success: false, error: error.message };
     }
   },
@@ -268,7 +279,8 @@ startServing: async (ticketId) => {
   getCurrentTicket: async (counterId) => {
     try {
       const token = getToken();
-      const response = await fetch(`http://localhost:5000/api/employee/ticket/current?counterId=${counterId}`, {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/employee/ticket/current?counterId=${counterId}`, {
         headers: {
           'Authorization': token ? `Bearer ${token}` : ''
         }
@@ -276,36 +288,26 @@ startServing: async (ticketId) => {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('Error getting current ticket:', error);
       return { success: false, error: error.message };
     }
   },
 
-  // ⚠️ VERSION CORRIGÉE DE getEmployeeCounter ⚠️
+  // Get employee counter
   getEmployeeCounter: async (employeeId) => {
     try {
       const token = getToken();
-      
-      console.log('📡 Token présent:', token ? 'OUI' : 'NON');
-      
-      if (!token) {
-        console.error('❌ PAS DE TOKEN - Reconnectez-vous');
-        return { success: false, error: 'No token' };
-      }
-
-      const response = await fetch(`http://localhost:5000/api/employee/counter/${employeeId}`, {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/employee/counter/${employeeId}`, {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Authorization': token ? `Bearer ${token}` : ''
         }
       });
       
       const data = await response.json();
-      console.log('📥 Réponse compteur:', data);
       return data;
     } catch (error) {
-      console.error('❌ Erreur compteur:', error);
       return { success: false, error: error.message };
     }
   },
@@ -314,7 +316,8 @@ startServing: async (ticketId) => {
   transferTicket: async (ticketId, newServiceCode, reason = '') => {
     try {
       const token = getToken();
-      const response = await fetch('http://localhost:5000/api/tickets/transfer', {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/tickets/transfer`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -329,16 +332,28 @@ startServing: async (ticketId) => {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('Error transferring ticket:', error);
       return { success: false, error: error.message };
     }
   },
 
+  // Add this function to get all counters
+  getAllCounters: async () => {
+    try {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/counters`);
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      return { success: false, error: error.message, counters: [] };
+    }
+  },
+  
   // Prioritize ticket (admin)
   prioritizeTicket: async (ticketId, priority, reason = '') => {
     try {
       const token = getToken();
-      const response = await fetch(`http://localhost:5000/api/priority/prioritize/${ticketId}`, {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/priority/prioritize/${ticketId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -352,7 +367,6 @@ startServing: async (ticketId) => {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('Error prioritizing ticket:', error);
       return { success: false, error: error.message };
     }
   }

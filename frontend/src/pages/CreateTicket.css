@@ -60,12 +60,23 @@
   gap: 10px;
   transition: all 0.3s ease;
   box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+  position: relative;
 }
 
-.service-card:hover {
+.service-card:hover:not(:disabled) {
   transform: translateY(-5px);
   box-shadow: 0 15px 40px rgba(0,0,0,0.3);
   border-color: #D71920;
+}
+
+.service-card:active:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.service-card:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .service-card.selected {
@@ -94,40 +105,28 @@
   border-radius: 20px;
 }
 
+.creating-spinner {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 20px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .action-buttons {
   display: flex;
-  flex-direction: column;
+  justify-content: center;
   align-items: center;
-  gap: 15px;
-  max-width: 400px;
-  margin: 0 auto;
-}
-
-.create-btn {
-  width: 100%;
-  padding: 18px;
-  background: #D71920;
-  color: white;
-  border: none;
-  border-radius: 50px;
-  font-size: 18px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s;
-  box-shadow: 0 4px 15px rgba(215,25,32,0.3);
-  letter-spacing: 1px;
-}
-
-.create-btn:hover:not(:disabled) {
-  background: #b3131a;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(215,25,32,0.4);
-}
-
-.create-btn:disabled {
-  background: #ccc;
-  cursor: not-allowed;
-  box-shadow: none;
+  margin-top: 20px;
 }
 
 .cancel-link {
@@ -139,11 +138,19 @@
   padding: 12px 40px;
   border-radius: 50px;
   transition: all 0.3s;
+  text-decoration: none;
+  display: inline-block;
 }
 
 .cancel-link:hover {
   background: white;
   color: #0b2b5c;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+
+.cancel-link:active {
+  transform: translateY(0);
 }
 
 .error-message {
@@ -152,16 +159,62 @@
   padding: 15px;
   border-radius: 8px;
   margin-bottom: 30px;
+  border-left: 4px solid #D71920;
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 .loading-spinner {
   color: white;
   padding: 40px;
+  font-size: 18px;
 }
 
 @media (max-width: 768px) {
+  .create-ticket-header {
+    padding: 15px 20px;
+  }
+  
+  .logo {
+    font-size: 24px;
+  }
+  
+  .agency {
+    font-size: 12px;
+  }
+  
+  .page-title {
+    font-size: 24px;
+    margin-bottom: 30px;
+  }
+  
   .services-grid {
     grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+  }
+  
+  .service-card {
+    padding: 20px 15px;
+  }
+  
+  .service-icon {
+    font-size: 36px;
+  }
+  
+  .service-name {
+    font-size: 16px;
+  }
+  
+  .service-time {
+    font-size: 12px;
+    padding: 4px 12px;
+  }
+  
+  .cancel-link {
+    padding: 10px 30px;
+    font-size: 14px;
   }
 }
 
@@ -171,10 +224,51 @@
   }
   
   .create-ticket-header {
-    padding: 15px 20px;
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
   }
   
   .logo {
-    font-size: 24px;
+    font-size: 28px;
+  }
+  
+  .page-title {
+    font-size: 20px;
+  }
+  
+  .service-card {
+    padding: 15px;
+    flex-direction: row;
+    justify-content: center;
+    gap: 15px;
+  }
+  
+  .service-icon {
+    font-size: 28px;
+    margin-bottom: 0;
+  }
+  
+  .service-name {
+    font-size: 16px;
+    margin-bottom: 0;
+  }
+  
+  .service-time {
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+  
+  .cancel-link {
+    padding: 10px 25px;
+    font-size: 14px;
+  }
+  
+  .error-message {
+    font-size: 14px;
+    padding: 12px;
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
   }
 }

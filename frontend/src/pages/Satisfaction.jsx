@@ -35,12 +35,18 @@ const Satisfaction = () => {
     q4: ''
   });
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentDateTime(new Date());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  // In Satisfaction.jsx, after the useEffect, add this to get ticket from localStorage if needed
+useEffect(() => {
+  // If no ticket in state, try to get from localStorage
+  if (!location.state?.ticket) {
+    const savedTicket = localStorage.getItem('currentTicket');
+    if (savedTicket) {
+      const ticket = JSON.parse(savedTicket);
+      // You might want to update the form or state here
+      console.log('📦 Loaded ticket from localStorage for satisfaction:', ticket);
+    }
+  }
+}, [location.state]);
 
   const formatDate = (date) => {
     return date.toLocaleDateString('en-US', {
@@ -71,44 +77,62 @@ const Satisfaction = () => {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+  e.preventDefault();
+  
+  const selectedRating = parseInt(answers.q1);
+  
+  if (!selectedRating || isNaN(selectedRating) || selectedRating < 1 || selectedRating > 5) {
+    alert('Please rate the waiting time (question 1)');
+    return;
+  }
+
+  setLoading(true);
+  setError('');
+
+  try {
+    // Get ticket ID from multiple sources
+    let ticketId = location.state?.ticket?.id;
     
-    const selectedRating = parseInt(answers.q1);
+    // If not in state, try to get from localStorage
+    if (!ticketId) {
+      const savedTicket = localStorage.getItem('currentTicket');
+      if (savedTicket) {
+        const ticket = JSON.parse(savedTicket);
+        ticketId = ticket.id;
+        console.log('📦 Got ticket from localStorage:', ticketId);
+      }
+    }
     
-    if (!selectedRating || isNaN(selectedRating) || selectedRating < 1 || selectedRating > 5) {
-      alert('Please rate the waiting time (question 1)');
+    if (!ticketId) {
+      alert('No ticket ID found. Please create a ticket first.');
+      navigate('/create-ticket');
       return;
     }
+    
+    console.log('📝 Submitting survey for ticket:', ticketId);
+    console.log('⭐ Rating:', selectedRating);
+    console.log('💬 Comments:', comments);
+    
+    const response = await surveyService.submitSurvey(
+      ticketId,
+      selectedRating,
+      comments
+    );
 
-    setLoading(true);
-    setError('');
+    console.log('📥 Survey response:', response);
 
-    try {
-      const ticketId = location.state?.ticket?.id;
-      
-      if (!ticketId) {
-        alert('No ticket ID found. Please create a ticket first.');
-        navigate('/create-ticket');
-        return;
-      }
-      
-      const response = await surveyService.submitSurvey(
-        ticketId,
-        selectedRating,
-        comments
-      );
-
-      if (response.success) {
-        setSubmitted(true);
-      } else {
-        setError(response.error || 'Failed to submit survey');
-      }
-    } catch (err) {
-      setError('Error submitting survey. Please try again.');
-    } finally {
-      setLoading(false);
+    if (response.success) {
+      setSubmitted(true);
+    } else {
+      setError(response.error || 'Failed to submit survey');
     }
-  };
+  } catch (err) {
+    console.error('❌ Error submitting survey:', err);
+    setError('Error submitting survey. Please try again.');
+  } finally {
+    setLoading(false);
+  }
+};
 
   if (submitted) {
     return (
@@ -152,11 +176,11 @@ const Satisfaction = () => {
               Your response has been recorded and will help us improve our services.
             </p>
             <button 
-              className="thank-you-btn"
-              onClick={() => navigate('/')}
-            >
-              Return to Home
-            </button>
+  className="thank-you-btn"
+  onClick={() => navigate('/queue')}
+>
+  Return to Queue
+</button>
           </div>
         </div>
       </div>

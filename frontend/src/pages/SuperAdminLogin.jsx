@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import authService from '../services/authService';
 
 const SuperAdminLogin = ({ onLogin }) => {
   const navigate = useNavigate();
@@ -17,23 +16,27 @@ const SuperAdminLogin = ({ onLogin }) => {
     setError('');
 
     try {
-      const response = await authService.login(email, password);
+      const response = await fetch('http://localhost:5000/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
       
-      if (response.success) {
-        const user = response.user;
+      const data = await response.json();
+      
+      if (data.success && data.token) {
+        // Sauvegarde du token
+        localStorage.setItem('auth_token', data.token);
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.user));
         
-        // Vérifier si c'est un super admin
-        if (user.role === 'super_admin') {
-          if (onLogin) {
-            onLogin(user);
-          }
-          navigate('/superadmin');
-        } else {
-          setError('This account does not have super admin privileges');
-          authService.logout();
+        if (onLogin) {
+          onLogin(data.user);
         }
+        
+        navigate('/superadmin');
       } else {
-        setError(response.error || 'Invalid email or password');
+        setError(data.error || 'Invalid email or password');
       }
     } catch (err) {
       setError('Login failed. Please try again.');
@@ -62,7 +65,6 @@ const SuperAdminLogin = ({ onLogin }) => {
         position: 'relative',
         overflow: 'hidden'
       }}>
-        {/* Barre de couleur en haut */}
         <div style={{
           position: 'absolute',
           top: 0,
@@ -72,49 +74,21 @@ const SuperAdminLogin = ({ onLogin }) => {
           background: 'linear-gradient(90deg, #D71920, #0B2E59)'
         }}></div>
 
-        {/* Logo / Titre */}
         <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <h1 style={{
-            fontSize: '48px',
-            color: '#0B2E59',
-            margin: 0,
-            fontWeight: '800',
-            letterSpacing: '2px'
-          }}>
+          <h1 style={{ fontSize: '48px', color: '#0B2E59', margin: 0, fontWeight: '800', letterSpacing: '2px' }}>
             AGB
           </h1>
-          <h2 style={{
-            fontSize: '24px',
-            color: '#D71920',
-            margin: '5px 0',
-            fontWeight: '600'
-          }}>
+          <h2 style={{ fontSize: '24px', color: '#D71920', margin: '5px 0', fontWeight: '600' }}>
             QONNEXA
           </h2>
-          <p style={{
-            color: '#666',
-            fontSize: '16px',
-            marginTop: '15px',
-            padding: '10px',
-            background: '#f5f5f5',
-            borderRadius: '30px',
-            display: 'inline-block'
-          }}>
+          <p style={{ color: '#666', fontSize: '16px', marginTop: '15px', padding: '10px', background: '#f5f5f5', borderRadius: '30px', display: 'inline-block' }}>
             👑 SUPER ADMIN PORTAL
           </p>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: '25px' }}>
-            <label style={{
-              display: 'block',
-              marginBottom: '8px',
-              color: '#0B2E59',
-              fontWeight: '600',
-              fontSize: '14px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.5px'
-            }}>
+            <label style={{ display: 'block', marginBottom: '8px', color: '#0B2E59', fontWeight: '600', fontSize: '14px', textTransform: 'uppercase' }}>
               Email
             </label>
             <input
@@ -127,7 +101,6 @@ const SuperAdminLogin = ({ onLogin }) => {
                 border: '2px solid #e0e0e0',
                 borderRadius: '10px',
                 fontSize: '16px',
-                transition: 'all 0.3s',
                 background: '#f8f9fa'
               }}
               placeholder="super@bank.com"
@@ -136,15 +109,7 @@ const SuperAdminLogin = ({ onLogin }) => {
           </div>
 
           <div style={{ marginBottom: '25px' }}>
-            <label style={{
-              display: 'block',
-              marginBottom: '8px',
-              color: '#0B2E59',
-              fontWeight: '600',
-              fontSize: '14px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.5px'
-            }}>
+            <label style={{ display: 'block', marginBottom: '8px', color: '#0B2E59', fontWeight: '600', fontSize: '14px', textTransform: 'uppercase' }}>
               Mot de passe
             </label>
             <input
@@ -157,7 +122,6 @@ const SuperAdminLogin = ({ onLogin }) => {
                 border: '2px solid #e0e0e0',
                 borderRadius: '10px',
                 fontSize: '16px',
-                transition: 'all 0.3s',
                 background: '#f8f9fa'
               }}
               placeholder="••••••••"
@@ -174,8 +138,7 @@ const SuperAdminLogin = ({ onLogin }) => {
               marginBottom: '20px',
               textAlign: 'center',
               fontSize: '14px',
-              fontWeight: '600',
-              borderLeft: '4px solid #D71920'
+              fontWeight: '600'
             }}>
               {error}
             </div>
@@ -194,9 +157,6 @@ const SuperAdminLogin = ({ onLogin }) => {
               fontSize: '16px',
               fontWeight: '700',
               cursor: loading ? 'not-allowed' : 'pointer',
-              transition: 'all 0.3s',
-              textTransform: 'uppercase',
-              letterSpacing: '2px',
               opacity: loading ? 0.7 : 1
             }}
           >
@@ -209,21 +169,11 @@ const SuperAdminLogin = ({ onLogin }) => {
           padding: '20px',
           background: '#f8f9fa',
           borderRadius: '12px',
-          textAlign: 'center',
-          border: '1px solid #e0e0e0'
+          textAlign: 'center'
         }}>
-          <p style={{ fontWeight: '700', color: '#0B2E59', marginBottom: '8px' }}>
-            🔐 Accès Super Admin
-          </p>
-          <p style={{
-            margin: '5px 0',
-            fontFamily: 'monospace',
-            background: 'white',
-            padding: '8px',
-            borderRadius: '6px',
-            border: '1px dashed #0B2E59'
-          }}>
-            super@bank.com /superadmin123
+          <p style={{ fontWeight: '700', color: '#0B2E59' }}>🔐 Accès Super Admin</p>
+          <p style={{ fontFamily: 'monospace', background: 'white', padding: '8px', borderRadius: '6px', border: '1px dashed #0B2E59' }}>
+            super@bank.com / superadmin123
           </p>
         </div>
       </div>
