@@ -73,43 +73,54 @@ const superAdminController = {
     }
   },
 
-  // ===== GESTION DES AGENCES =====
-  getAgencies: async (req, res) => {
-    try {
-      const agencies = await Agency.findAll({
-        include: [{
-          model: Counter,
-          as: 'counters',
-          required: false
-        }]
-      });
-      res.json({ success: true, data: agencies });
-    } catch (error) {
-      res.status(500).json({ success: false, error: error.message });
-    }
-  },
+// Get all agencies
+getAgencies: async (req, res) => {
+  try {
+    const agencies = await Agency.findAll({
+      order: [['createdAt', 'DESC']]
+    });
+    console.log(`✅ Found ${agencies.length} agencies`); // Add this log
+    res.json({ success: true, data: agencies });
+  } catch (error) {
+    console.error('❌ Error getting agencies:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+},
 
-  createAgency: async (req, res) => {
-    try {
-      const { code, name, address, city, is_active } = req.body;
-      
-      const agency = await Agency.create({
-        id: uuidv4(),
-        code,
-        name,
-        address,
-        city,
-        is_active: is_active !== undefined ? is_active : true,
-        createdAt: new Date(),
-        updatedAt: new Date()
+  // In superAdminController.js
+createAgency: async (req, res) => {
+  try {
+    const { code, name, address, city, is_active } = req.body;
+    
+    console.log('Creating agency:', { code, name, address, city }); // Add this log
+    
+    // Check if code already exists
+    const existingAgency = await Agency.findOne({ where: { code } });
+    if (existingAgency) {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Agency code already exists' 
       });
-      
-      res.status(201).json({ success: true, data: agency });
-    } catch (error) {
-      console.error('❌ Create agency error:', error);
-      res.status(500).json({ success: false, error: error.message });
     }
-  },
+    
+    const agency = await Agency.create({
+      id: uuidv4(),
+      code,
+      name,
+      address: address || '',
+      city: city || '',
+      is_active: is_active !== undefined ? is_active : true,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    });
+    
+    console.log('Agency created:', agency.id);
+    res.status(201).json({ success: true, data: agency });
+  } catch (error) {
+    console.error('❌ Create agency error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+},
 
   updateAgency: async (req, res) => {
     try {
@@ -130,20 +141,23 @@ const superAdminController = {
     }
   },
 
+// In superAdminController.js
 deleteAgency: async (req, res) => {
   try {
     const { id } = req.params;
     
-    // Check if agency has counters
-    const counters = await Counter.count({ where: { agency_id: id } });
-    if (counters > 0) {
-      return res.status(400).json({ 
-        success: false, 
-        error: 'Cannot delete agency with existing counters. Please remove counters first.' 
-      });
+    // First, find all counters in this agency
+    const counters = await Counter.findAll({ where: { agency_id: id } });
+    
+    // For each counter, delete its tickets first
+    for (const counter of counters) {
+      // Delete all tickets for this counter
+      await Ticket.destroy({ where: { counter_id: counter.id } });
+      // Delete the counter
+      await Counter.destroy({ where: { id: counter.id } });
     }
     
-    // PERMANENT DELETE - Remove from database completely
+    // Now delete the agency
     const deleted = await Agency.destroy({ where: { id } });
     
     if (deleted === 0) {
@@ -155,10 +169,200 @@ deleteAgency: async (req, res) => {
     
     res.json({ 
       success: true, 
-      message: 'Agency permanently deleted from database' 
+      message: 'Agency and all related counters/tickets deleted successfully' 
     });
   } catch (error) {
     console.error('❌ Delete agency error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+},
+
+// Delete Service
+deleteService: async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Check if service has tickets
+    const tickets = await Ticket.count({ where: { service_id: id } });
+    if (tickets > 0) {
+      return res.status(400).json({ 
+        success: false, 
+        error: `Cannot delete service with ${tickets} existing tickets. Please delete tickets first.` 
+      });
+    }
+    
+    const deleted = await Service.destroy({ where: { id } });
+    
+    if (deleted === 0) {
+      return res.status(404).json({ 
+        success: false, 
+        error: 'Service not found' 
+      });
+    }
+    
+    res.json({ 
+      success: true, 
+      message: 'Service deleted successfully' 
+    });
+  } catch (error) {
+    console.error('❌ Delete service error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+},
+
+// Delete Counter
+deleteCounter: async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Check if counter has tickets
+    const tickets = await Ticket.count({ where: { counter_id: id } });
+    if (tickets > 0) {
+      return res.status(400).json({ 
+        success: false, 
+        error: `Cannot delete counter with ${tickets} existing tickets. Please delete tickets first.` 
+      });
+    }
+    
+    const deleted = await Counter.destroy({ where: { id } });
+    
+    if (deleted === 0) {
+      return res.status(404).json({ 
+        success: false, 
+        error: 'Counter not found' 
+      });
+    }
+    
+    res.json({ 
+      success: true, 
+      message: 'Counter deleted successfully' 
+    });
+  } catch (error) {
+    console.error('❌ Delete counter error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+},
+
+// Delete User
+deleteUser: async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Don't allow deleting your own account
+    if (id === req.user.id) {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Cannot delete your own account' 
+      });
+    }
+    
+    const deleted = await User.destroy({ where: { id } });
+    
+    if (deleted === 0) {
+      return res.status(404).json({ 
+        success: false, 
+        error: 'User not found' 
+      });
+    }
+    
+    res.json({ 
+      success: true, 
+      message: 'User deleted successfully' 
+    });
+  } catch (error) {
+    console.error('❌ Delete user error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+},
+
+// Delete Service
+// Update deleteService function
+deleteService: async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // First delete all tickets for this service
+    await Ticket.destroy({ where: { service_id: id } });
+    
+    // Then delete the service
+    const deleted = await Service.destroy({ where: { id } });
+    
+    if (deleted === 0) {
+      return res.status(404).json({ 
+        success: false, 
+        error: 'Service not found' 
+      });
+    }
+    
+    res.json({ 
+      success: true, 
+      message: 'Service and related tickets deleted successfully' 
+    });
+  } catch (error) {
+    console.error('❌ Delete service error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+},
+
+// Delete Counter
+deleteCounter: async (req, res) => {
+  try {
+    const { id } = req.params;
+    console.log(`🗑️ Deleting counter with ID: ${id}`);
+    
+    // Check if counter has tickets
+    const tickets = await Ticket.count({ where: { counter_id: id } });
+    if (tickets > 0) {
+      return res.status(400).json({ 
+        success: false, 
+        error: `Cannot delete counter with ${tickets} existing tickets` 
+      });
+    }
+    
+    const deleted = await Counter.destroy({ where: { id } });
+    
+    if (deleted === 0) {
+      return res.status(404).json({ 
+        success: false, 
+        error: 'Counter not found' 
+      });
+    }
+    
+    console.log(`✅ Counter deleted successfully`);
+    res.json({ success: true, message: 'Counter deleted successfully' });
+  } catch (error) {
+    console.error('❌ Delete counter error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+},
+
+// Delete User
+deleteUser: async (req, res) => {
+  try {
+    const { id } = req.params;
+    console.log(`🗑️ Deleting user with ID: ${id}`);
+    
+    // Don't allow deleting your own account
+    if (id === req.user.id) {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Cannot delete your own account' 
+      });
+    }
+    
+    const deleted = await User.destroy({ where: { id } });
+    
+    if (deleted === 0) {
+      return res.status(404).json({ 
+        success: false, 
+        error: 'User not found' 
+      });
+    }
+    
+    console.log(`✅ User deleted successfully`);
+    res.json({ success: true, message: 'User deleted successfully' });
+  } catch (error) {
+    console.error('❌ Delete user error:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 },

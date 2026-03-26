@@ -2,10 +2,21 @@
 
 import React, { useState, useEffect } from 'react';
 
+const API_BASE = 'http://localhost:5000';
+
 const SuperAdminDashboard = ({ admin, onLogout }) => {
-  const [activeTab, setActiveTab] = useState('agencies');
+  const [activeTab, setActiveTab] = useState('dashboard');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  
+  // Dashboard stats
+  const [dashboardStats, setDashboardStats] = useState({
+    totalAgencies: 0,
+    totalServices: 0,
+    totalCounters: 0,
+    totalUsers: 0,
+    ticketsToday: 0
+  });
   
   // Data states
   const [agencies, setAgencies] = useState([]);
@@ -17,6 +28,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
   const [showModal, setShowModal] = useState(false);
   const [modalType, setModalType] = useState('');
   const [editingItem, setEditingItem] = useState(null);
+  const [modalLoading, setModalLoading] = useState(false);
   
   // Form states
   const [formData, setFormData] = useState({
@@ -35,7 +47,61 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
     phone: ''
   });
 
-  const token = localStorage.getItem('token');
+  // Get token from localStorage
+  const getToken = () => {
+    const token = localStorage.getItem('token');
+    const authToken = localStorage.getItem('auth_token');
+    
+    const finalToken = token || authToken;
+    
+    if (!finalToken) {
+      console.error('❌ No token found');
+      return null;
+    }
+    
+    return finalToken;
+  };
+
+  // Helper function for API calls
+  const fetchAPI = async (url, options = {}) => {
+    const token = getToken();
+    if (!token) {
+      return { success: false, error: 'Not authenticated' };
+    }
+    
+    try {
+      const response = await fetch(`${API_BASE}${url}`, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+          ...options.headers
+        }
+      });
+      
+      const data = await response.json();
+      
+      if (!response.ok) {
+        return { success: false, error: data.error || `HTTP ${response.status}` };
+      }
+      
+      return data;
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  };
+
+  // Load Dashboard Stats
+  const loadDashboardStats = async () => {
+    try {
+      const data = await fetchAPI('/api/superadmin/dashboard');
+      if (data.success) {
+        setDashboardStats(data.data);
+      }
+    } catch (err) {
+      console.error('Error loading dashboard:', err);
+    }
+  };
 
   // Load all data
   const loadAllData = async () => {
@@ -44,48 +110,31 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
     
     try {
       // Load agencies
-      const agenciesRes = await fetch('http://localhost:5000/api/admin/agencies', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const agenciesData = await agenciesRes.json();
-      if (agenciesData.success) {
-        setAgencies(agenciesData.data || []);
-      } else {
-        console.error('Agencies error:', agenciesData);
+      const agenciesRes = await fetchAPI('/api/superadmin/agencies');
+      if (agenciesRes.success) {
+        setAgencies(agenciesRes.data || []);
       }
       
       // Load services
-      const servicesRes = await fetch('http://localhost:5000/api/admin/services', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const servicesData = await servicesRes.json();
-      if (servicesData.success) {
-        setServices(servicesData.services || []);
-      } else {
-        console.error('Services error:', servicesData);
+      const servicesRes = await fetchAPI('/api/superadmin/services');
+      if (servicesRes.success) {
+        setServices(servicesRes.services || []);
       }
       
       // Load counters
-      const countersRes = await fetch('http://localhost:5000/api/admin/counters', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const countersData = await countersRes.json();
-      if (countersData.success) {
-        setCounters(countersData.counters || []);
-      } else {
-        console.error('Counters error:', countersData);
+      const countersRes = await fetchAPI('/api/superadmin/counters');
+      if (countersRes.success) {
+        setCounters(countersRes.counters || []);
       }
       
       // Load users
-      const usersRes = await fetch('http://localhost:5000/api/admin/users', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const usersData = await usersRes.json();
-      if (usersData.success) {
-        setUsers(usersData.data?.users || []);
-      } else {
-        console.error('Users error:', usersData);
+      const usersRes = await fetchAPI('/api/superadmin/users');
+      if (usersRes.success) {
+        setUsers(usersRes.data?.users || []);
       }
+      
+      // Load dashboard stats
+      await loadDashboardStats();
       
     } catch (err) {
       console.error('Load error:', err);
@@ -97,53 +146,147 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
 
   useEffect(() => {
     loadAllData();
+    
+    const userStr = localStorage.getItem('user');
+    if (userStr) {
+      const user = JSON.parse(userStr);
+      console.log('👤 Current user:', {
+        email: user.email,
+        role: user.role,
+        is_vip: user.is_vip
+      });
+    }
   }, []);
 
   // Open modal for create
   const openCreateModal = (type) => {
+    console.log('📝 Opening create modal for:', type);
     setModalType(type);
     setEditingItem(null);
-    setFormData({
-      code: '',
-      name: '',
-      city: '',
-      address: '',
-      estimated_time: 15,
-      number: '',
-      location: 'Main Hall',
-      email: '',
-      password: '123456',
-      first_name: '',
-      last_name: '',
-      role: 'employee',
-      phone: ''
-    });
+    
+    // Reset form based on type
+    if (type === 'agency') {
+      setFormData({
+        code: '',
+        name: '',
+        city: '',
+        address: '',
+        estimated_time: 15,
+        number: '',
+        location: 'Main Hall',
+        email: '',
+        password: '123456',
+        first_name: '',
+        last_name: '',
+        role: 'employee',
+        phone: ''
+      });
+    } else if (type === 'service') {
+      setFormData({
+        code: '',
+        name: '',
+        estimated_time: 15,
+        city: '',
+        address: '',
+        number: '',
+        location: 'Main Hall',
+        email: '',
+        password: '123456',
+        first_name: '',
+        last_name: '',
+        role: 'employee',
+        phone: ''
+      });
+    } else if (type === 'counter') {
+      setFormData({
+        number: '',
+        name: '',
+        location: 'Main Hall',
+        code: '',
+        estimated_time: 15,
+        city: '',
+        address: '',
+        email: '',
+        password: '123456',
+        first_name: '',
+        last_name: '',
+        role: 'employee',
+        phone: ''
+      });
+    } else if (type === 'user') {
+      setFormData({
+        first_name: '',
+        last_name: '',
+        email: '',
+        role: 'employee',
+        phone: '',
+        password: '123456',
+        code: '',
+        estimated_time: 15,
+        number: '',
+        location: 'Main Hall',
+        city: '',
+        address: ''
+      });
+    }
+    
     setShowModal(true);
   };
 
-  // Open modal for edit
+  // Open modal for edit - FIXED VERSION
   const openEditModal = (type, item) => {
+    console.log('✏️ Opening edit modal for:', type, item);
     setModalType(type);
     setEditingItem(item);
     
+    // Properly populate form data based on type
     if (type === 'agency') {
       setFormData({
         code: item.code || '',
         name: item.name || '',
         city: item.city || '',
-        address: item.address || ''
+        address: item.address || '',
+        estimated_time: 15,
+        number: '',
+        location: 'Main Hall',
+        email: '',
+        password: '123456',
+        first_name: '',
+        last_name: '',
+        role: 'employee',
+        phone: ''
       });
     } else if (type === 'service') {
       setFormData({
         code: item.code || '',
         name: item.name || '',
-        estimated_time: item.estimated_time || 15
+        estimated_time: item.estimated_time || 15,
+        city: '',
+        address: '',
+        number: '',
+        location: 'Main Hall',
+        email: '',
+        password: '123456',
+        first_name: '',
+        last_name: '',
+        role: 'employee',
+        phone: ''
       });
     } else if (type === 'counter') {
       setFormData({
         number: item.number || '',
         name: item.name || '',
-        location: item.location || 'Main Hall'
+        location: item.location || 'Main Hall',
+        code: '',
+        estimated_time: 15,
+        city: '',
+        address: '',
+        email: '',
+        password: '123456',
+        first_name: '',
+        last_name: '',
+        role: 'employee',
+        phone: ''
       });
     } else if (type === 'user') {
       setFormData({
@@ -151,7 +294,14 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         last_name: item.last_name || '',
         email: item.email || '',
         role: item.role || 'employee',
-        phone: item.phone || ''
+        phone: item.phone || '',
+        password: '',
+        code: '',
+        estimated_time: 15,
+        number: '',
+        location: 'Main Hall',
+        city: '',
+        address: ''
       });
     }
     
@@ -164,12 +314,22 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
 
   // Create or Update
   const handleSubmit = async () => {
+    setModalLoading(true);
     let url = '';
     let method = 'POST';
     let body = {};
+    const token = getToken();
+    
+    if (!token) {
+      alert('❌ Not authenticated');
+      setModalLoading(false);
+      return;
+    }
+    
+    console.log('📤 Submitting:', { modalType, editingItem, formData });
     
     if (modalType === 'agency') {
-      url = editingItem ? `/api/admin/agencies/${editingItem.id}` : '/api/admin/agencies';
+      url = editingItem ? `/api/superadmin/agencies/${editingItem.id}` : '/api/superadmin/agencies';
       method = editingItem ? 'PUT' : 'POST';
       body = {
         code: formData.code,
@@ -179,15 +339,16 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         is_active: true
       };
     } else if (modalType === 'service') {
-      url = editingItem ? `/api/admin/services/${editingItem.id}` : '/api/admin/services';
+      url = editingItem ? `/api/superadmin/services/${editingItem.id}` : '/api/superadmin/services';
       method = editingItem ? 'PUT' : 'POST';
       body = {
         code: formData.code,
         name: formData.name,
-        estimated_time: parseInt(formData.estimated_time)
+        estimated_time: parseInt(formData.estimated_time),
+        is_active: true
       };
     } else if (modalType === 'counter') {
-      url = editingItem ? `/api/admin/counters/${editingItem.id}` : '/api/admin/counters';
+      url = editingItem ? `/api/superadmin/counters/${editingItem.id}` : '/api/superadmin/counters';
       method = editingItem ? 'PUT' : 'POST';
       body = {
         number: parseInt(formData.number),
@@ -197,7 +358,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         status: 'inactive'
       };
     } else if (modalType === 'user') {
-      url = editingItem ? `/api/admin/users/${editingItem.id}` : '/api/admin/users';
+      url = editingItem ? `/api/superadmin/users/${editingItem.id}` : '/api/superadmin/users';
       method = editingItem ? 'PUT' : 'POST';
       body = {
         first_name: formData.first_name,
@@ -207,13 +368,13 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         phone: formData.phone,
         is_active: true
       };
-      if (!editingItem) {
+      if (!editingItem && formData.password) {
         body.password = formData.password;
       }
     }
     
     try {
-      const response = await fetch(`http://localhost:5000${url}`, {
+      const response = await fetch(`${API_BASE}${url}`, {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -223,66 +384,111 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
       });
       
       const data = await response.json();
+      console.log('📥 Response:', data);
+      
       if (data.success) {
-        alert(editingItem ? 'Updated successfully!' : 'Created successfully!');
+        alert(editingItem ? '✅ Updated successfully!' : '✅ Created successfully!');
         setShowModal(false);
+        setEditingItem(null);
         loadAllData();
       } else {
-        alert('Error: ' + (data.error || 'Unknown error'));
+        alert('❌ Error: ' + (data.error || 'Unknown error'));
       }
     } catch (err) {
-      alert('Error: ' + err.message);
+      console.error('❌ Submit error:', err);
+      alert('❌ Error: ' + err.message);
+    } finally {
+      setModalLoading(false);
     }
   };
 
-  // Delete item
+  // Delete function
   const handleDelete = async (type, id, name) => {
-    if (!window.confirm(`Delete ${name}? This cannot be undone.`)) return;
+    const token = getToken();
     
-    let url = '';
-    if (type === 'agency') url = `/api/admin/agencies/${id}`;
-    else if (type === 'service') url = `/api/admin/services/${id}`;
-    else if (type === 'counter') url = `/api/admin/counters/${id}`;
-    else if (type === 'user') url = `/api/admin/users/${id}`;
-    
-    try {
-      const response = await fetch(`http://localhost:5000${url}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = await response.json();
-      if (data.success) {
-        alert('Deleted successfully!');
-        loadAllData();
-      } else {
-        alert('Error: ' + (data.error || 'Unknown error'));
-      }
-    } catch (err) {
-      alert('Error: ' + err.message);
+    if (!token) {
+      alert('❌ You are not logged in. Please login again.');
+      return;
     }
-  };
-
-  // Toggle active status
-  const handleToggleStatus = async (type, id, currentStatus) => {
+    
+    const confirmDelete = window.confirm(`⚠️ Are you sure you want to delete "${name}"?\n\nThis action cannot be undone!`);
+    if (!confirmDelete) return;
+    
     let url = '';
-    let body = {};
+    let typeName = '';
     
     if (type === 'agency') {
-      url = `/api/admin/agencies/${id}`;
-      body = { is_active: !currentStatus };
+      url = `/api/superadmin/agencies/${id}`;
+      typeName = 'Agency';
     } else if (type === 'service') {
-      url = `/api/admin/services/${id}`;
-      body = { is_active: !currentStatus };
+      url = `/api/superadmin/services/${id}`;
+      typeName = 'Service';
     } else if (type === 'counter') {
-      url = `/api/admin/counters/${id}`;
-      body = { is_active: !currentStatus, status: !currentStatus ? 'active' : 'inactive' };
+      url = `/api/superadmin/counters/${id}`;
+      typeName = 'Counter';
     } else if (type === 'user') {
-      url = `/api/admin/users/${id}`;
-      body = { is_active: !currentStatus };
+      url = `/api/superadmin/users/${id}`;
+      typeName = 'User';
     }
     
     try {
-      const response = await fetch(`http://localhost:5000${url}`, {
+      const response = await fetch(`${API_BASE}${url}`, {
+        method: 'DELETE',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok && data.success) {
+        alert(`✅ ${typeName} "${name}" deleted successfully!`);
+        await loadAllData();
+      } else {
+        alert(`❌ Error deleting ${typeName}: ${data.error || 'Delete failed'}`);
+      }
+    } catch (err) {
+      console.error(`❌ Network error:`, err);
+      alert(`❌ Network error: ${err.message}`);
+    }
+  };
+
+  // Toggle Status function
+  const handleToggleStatus = async (type, id, currentStatus) => {
+    const token = getToken();
+    if (!token) {
+      alert('❌ You are not logged in. Please login again.');
+      return;
+    }
+    
+    let url = '';
+    let body = {};
+    const newStatus = !currentStatus;
+    const statusText = newStatus ? 'Activate' : 'Deactivate';
+    
+    const confirmAction = window.confirm(`⚠️ Are you sure you want to ${statusText} this item?`);
+    if (!confirmAction) return;
+    
+    if (type === 'agency') {
+      url = `/api/superadmin/agencies/${id}`;
+      body = { is_active: newStatus };
+    } else if (type === 'service') {
+      url = `/api/superadmin/services/${id}`;
+      body = { is_active: newStatus };
+    } else if (type === 'counter') {
+      url = `/api/superadmin/counters/${id}`;
+      body = { 
+        is_active: newStatus,
+        status: newStatus ? 'active' : 'inactive'
+      };
+    } else if (type === 'user') {
+      url = `/api/superadmin/users/${id}`;
+      body = { is_active: newStatus };
+    }
+    
+    try {
+      const response = await fetch(`${API_BASE}${url}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -290,31 +496,55 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         },
         body: JSON.stringify(body)
       });
+      
       const data = await response.json();
-      if (data.success) {
-        alert(`Status updated!`);
-        loadAllData();
+      
+      if (response.ok && data.success) {
+        alert(`✅ Item ${statusText.toLowerCase()}d successfully!`);
+        await loadAllData();
       } else {
-        alert('Error: ' + (data.error || 'Unknown error'));
+        alert(`❌ Error: ${data.error || 'Update failed'}`);
       }
     } catch (err) {
-      alert('Error: ' + err.message);
+      alert(`❌ Network error: ${err.message}`);
     }
   };
 
-  if (loading) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F5F7FA' }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ width: '40px', height: '40px', border: '3px solid #0B2E59', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 15px' }} />
-          <p style={{ color: '#0B2E59' }}>Loading...</p>
+  // ==================== DASHBOARD VIEW ====================
+  const renderDashboard = () => (
+    <div>
+      <h2 style={{ color: '#0B2E59', marginBottom: '20px' }}>📊 Dashboard Overview</h2>
+      
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(4, 1fr)',
+        gap: '20px',
+        marginBottom: '30px'
+      }}>
+        <div style={{ background: 'white', padding: '20px', borderRadius: '10px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', textAlign: 'center' }}>
+          <p style={{ color: '#666', fontSize: '14px' }}>🏢 Agencies</p>
+          <p style={{ fontSize: '36px', fontWeight: 'bold', color: '#0B2E59' }}>{agencies.length}</p>
         </div>
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+        
+        <div style={{ background: 'white', padding: '20px', borderRadius: '10px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', textAlign: 'center' }}>
+          <p style={{ color: '#666', fontSize: '14px' }}>⚙️ Services</p>
+          <p style={{ fontSize: '36px', fontWeight: 'bold', color: '#0B2E59' }}>{services.length}</p>
+        </div>
+        
+        <div style={{ background: 'white', padding: '20px', borderRadius: '10px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', textAlign: 'center' }}>
+          <p style={{ color: '#666', fontSize: '14px' }}>🪟 Counters</p>
+          <p style={{ fontSize: '36px', fontWeight: 'bold', color: '#0B2E59' }}>{counters.length}</p>
+        </div>
+        
+        <div style={{ background: 'white', padding: '20px', borderRadius: '10px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', textAlign: 'center' }}>
+          <p style={{ color: '#666', fontSize: '14px' }}>👥 Users</p>
+          <p style={{ fontSize: '36px', fontWeight: 'bold', color: '#0B2E59' }}>{users.length}</p>
+        </div>
       </div>
-    );
-  }
+    </div>
+  );
 
-  // Agencies Table
+  // ==================== AGENCIES TABLE ====================
   const renderAgencies = () => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
@@ -324,21 +554,21 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         </button>
       </div>
       <div style={{ background: 'white', borderRadius: '10px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ borderBottom: '2px solid #E0E0E0' }}>
-              <th style={{ textAlign: 'left', padding: '12px' }}>Code</th>
-              <th style={{ textAlign: 'left', padding: '12px' }}>Name</th>
-              <th style={{ textAlign: 'left', padding: '12px' }}>City</th>
-              <th style={{ textAlign: 'center', padding: '12px' }}>Status</th>
-              <th style={{ textAlign: 'center', padding: '12px' }}>Actions</th>
-              </tr>
-          </thead>
-          <tbody>
-            {agencies.length === 0 ? (
-              <tr><td colSpan="5" style={{ textAlign: 'center', padding: '40px' }}>No agencies found</td></tr>
-            ) : (
-              agencies.map(agency => (
+        {agencies.length === 0 ? (
+          <p style={{ textAlign: 'center', padding: '40px', color: '#999' }}>No agencies found. Click "Create Agency" to add one.</p>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ borderBottom: '2px solid #E0E0E0' }}>
+                <th style={{ textAlign: 'left', padding: '12px' }}>Code</th>
+                <th style={{ textAlign: 'left', padding: '12px' }}>Name</th>
+                <th style={{ textAlign: 'left', padding: '12px' }}>City</th>
+                <th style={{ textAlign: 'center', padding: '12px' }}>Status</th>
+                <th style={{ textAlign: 'center', padding: '12px' }}>Actions</th>
+               </tr>
+            </thead>
+            <tbody>
+              {agencies.map(agency => (
                 <tr key={agency.id} style={{ borderBottom: '1px solid #F0F0F0' }}>
                   <td style={{ padding: '12px', fontWeight: 'bold' }}>{agency.code}</td>
                   <td style={{ padding: '12px' }}>{agency.name}</td>
@@ -348,7 +578,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                       {agency.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td style={{ padding: '12px', textAlign: 'center' }}>
+                  <td style={{ padding: '12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                     <button onClick={() => openEditModal('agency', agency)} style={{ margin: '0 3px', background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px' }} title="Edit">✏️</button>
                     <button onClick={() => handleToggleStatus('agency', agency.id, agency.is_active)} style={{ margin: '0 3px', background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px' }} title={agency.is_active ? 'Deactivate' : 'Activate'}>
                       {agency.is_active ? '🔴' : '🟢'}
@@ -356,15 +586,15 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                     <button onClick={() => handleDelete('agency', agency.id, agency.name)} style={{ margin: '0 3px', background: 'none', border: 'none', cursor: 'pointer', color: '#D71920', fontSize: '18px' }} title="Delete">🗑️</button>
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );
 
-  // Services Table
+  // ==================== SERVICES TABLE ====================
   const renderServices = () => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
@@ -374,21 +604,21 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         </button>
       </div>
       <div style={{ background: 'white', borderRadius: '10px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ borderBottom: '2px solid #E0E0E0' }}>
-              <th style={{ textAlign: 'left', padding: '12px' }}>Code</th>
-              <th style={{ textAlign: 'left', padding: '12px' }}>Name</th>
-              <th style={{ textAlign: 'center', padding: '12px' }}>Time</th>
-              <th style={{ textAlign: 'center', padding: '12px' }}>Status</th>
-              <th style={{ textAlign: 'center', padding: '12px' }}>Actions</th>
+        {services.length === 0 ? (
+          <p style={{ textAlign: 'center', padding: '40px', color: '#999' }}>No services found. Click "Create Service" to add one.</p>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ borderBottom: '2px solid #E0E0E0' }}>
+                <th style={{ textAlign: 'left', padding: '12px' }}>Code</th>
+                <th style={{ textAlign: 'left', padding: '12px' }}>Name</th>
+                <th style={{ textAlign: 'center', padding: '12px' }}>Time</th>
+                <th style={{ textAlign: 'center', padding: '12px' }}>Status</th>
+                <th style={{ textAlign: 'center', padding: '12px' }}>Actions</th>
               </tr>
-          </thead>
-          <tbody>
-            {services.length === 0 ? (
-              <tr><td colSpan="5" style={{ textAlign: 'center', padding: '40px' }}>No services found</td></tr>
-            ) : (
-              services.map(service => (
+            </thead>
+            <tbody>
+              {services.map(service => (
                 <tr key={service.id} style={{ borderBottom: '1px solid #F0F0F0' }}>
                   <td style={{ padding: '12px', fontWeight: 'bold' }}>{service.code}</td>
                   <td style={{ padding: '12px' }}>{service.name}</td>
@@ -398,7 +628,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                       {service.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td style={{ padding: '12px', textAlign: 'center' }}>
+                  <td style={{ padding: '12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                     <button onClick={() => openEditModal('service', service)} style={{ margin: '0 3px', background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px' }} title="Edit">✏️</button>
                     <button onClick={() => handleToggleStatus('service', service.id, service.is_active)} style={{ margin: '0 3px', background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px' }} title={service.is_active ? 'Deactivate' : 'Activate'}>
                       {service.is_active ? '🔴' : '🟢'}
@@ -406,15 +636,15 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                     <button onClick={() => handleDelete('service', service.id, service.name)} style={{ margin: '0 3px', background: 'none', border: 'none', cursor: 'pointer', color: '#D71920', fontSize: '18px' }} title="Delete">🗑️</button>
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );
 
-  // Counters Table
+  // ==================== COUNTERS TABLE ====================
   const renderCounters = () => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
@@ -424,20 +654,20 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         </button>
       </div>
       <div style={{ background: 'white', borderRadius: '10px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ borderBottom: '2px solid #E0E0E0' }}>
-              <th style={{ textAlign: 'left', padding: '12px' }}>Number</th>
-              <th style={{ textAlign: 'left', padding: '12px' }}>Name</th>
-              <th style={{ textAlign: 'left', padding: '12px' }}>Status</th>
-              <th style={{ textAlign: 'center', padding: '12px' }}>Actions</th>
+        {counters.length === 0 ? (
+          <p style={{ textAlign: 'center', padding: '40px', color: '#999' }}>No counters found. Click "Create Counter" to add one.</p>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ borderBottom: '2px solid #E0E0E0' }}>
+                <th style={{ textAlign: 'left', padding: '12px' }}>Number</th>
+                <th style={{ textAlign: 'left', padding: '12px' }}>Name</th>
+                <th style={{ textAlign: 'left', padding: '12px' }}>Status</th>
+                <th style={{ textAlign: 'center', padding: '12px' }}>Actions</th>
               </tr>
-          </thead>
-          <tbody>
-            {counters.length === 0 ? (
-              <tr><td colSpan="4" style={{ textAlign: 'center', padding: '40px' }}>No counters found</td></tr>
-            ) : (
-              counters.map(counter => (
+            </thead>
+            <tbody>
+              {counters.map(counter => (
                 <tr key={counter.id} style={{ borderBottom: '1px solid #F0F0F0' }}>
                   <td style={{ padding: '12px', fontWeight: 'bold' }}>{counter.number}</td>
                   <td style={{ padding: '12px' }}>{counter.name}</td>
@@ -446,7 +676,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                       {counter.status || 'inactive'}
                     </span>
                   </td>
-                  <td style={{ padding: '12px', textAlign: 'center' }}>
+                  <td style={{ padding: '12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                     <button onClick={() => openEditModal('counter', counter)} style={{ margin: '0 3px', background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px' }} title="Edit">✏️</button>
                     <button onClick={() => handleToggleStatus('counter', counter.id, counter.is_active)} style={{ margin: '0 3px', background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px' }} title={counter.is_active ? 'Deactivate' : 'Activate'}>
                       {counter.is_active ? '🔴' : '🟢'}
@@ -454,20 +684,15 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                     <button onClick={() => handleDelete('counter', counter.id, counter.name)} style={{ margin: '0 3px', background: 'none', border: 'none', cursor: 'pointer', color: '#D71920', fontSize: '18px' }} title="Delete">🗑️</button>
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-        <div style={{ marginTop: '20px', padding: '15px', background: '#F5F5F5', borderRadius: '8px' }}>
-          <strong>Total:</strong> {counters.length} | 
-          <strong> Active:</strong> {counters.filter(c => c.status === 'active' || c.status === 'busy').length} |
-          <strong> Inactive:</strong> {counters.filter(c => c.status === 'inactive').length}
-        </div>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );
 
-  // Users Table
+  // ==================== USERS TABLE ====================
   const renderUsers = () => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
@@ -477,21 +702,21 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         </button>
       </div>
       <div style={{ background: 'white', borderRadius: '10px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ borderBottom: '2px solid #E0E0E0' }}>
-              <th style={{ textAlign: 'left', padding: '12px' }}>Name</th>
-              <th style={{ textAlign: 'left', padding: '12px' }}>Email</th>
-              <th style={{ textAlign: 'center', padding: '12px' }}>Role</th>
-              <th style={{ textAlign: 'center', padding: '12px' }}>Status</th>
-              <th style={{ textAlign: 'center', padding: '12px' }}>Actions</th>
+        {users.length === 0 ? (
+          <p style={{ textAlign: 'center', padding: '40px', color: '#999' }}>No users found. Click "Create User" to add one.</p>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ borderBottom: '2px solid #E0E0E0' }}>
+                <th style={{ textAlign: 'left', padding: '12px' }}>Name</th>
+                <th style={{ textAlign: 'left', padding: '12px' }}>Email</th>
+                <th style={{ textAlign: 'center', padding: '12px' }}>Role</th>
+                <th style={{ textAlign: 'center', padding: '12px' }}>Status</th>
+                <th style={{ textAlign: 'center', padding: '12px' }}>Actions</th>
               </tr>
-          </thead>
-          <tbody>
-            {users.length === 0 ? (
-              <tr><td colSpan="5" style={{ textAlign: 'center', padding: '40px' }}>No users found</td></tr>
-            ) : (
-              users.map(user => (
+            </thead>
+            <tbody>
+              {users.map(user => (
                 <tr key={user.id} style={{ borderBottom: '1px solid #F0F0F0' }}>
                   <td style={{ padding: '12px' }}>{user.first_name} {user.last_name}</td>
                   <td style={{ padding: '12px' }}>{user.email}</td>
@@ -505,7 +730,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                       {user.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td style={{ padding: '12px', textAlign: 'center' }}>
+                  <td style={{ padding: '12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                     <button onClick={() => openEditModal('user', user)} style={{ margin: '0 3px', background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px' }} title="Edit">✏️</button>
                     <button onClick={() => handleToggleStatus('user', user.id, user.is_active)} style={{ margin: '0 3px', background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px' }} title={user.is_active ? 'Deactivate' : 'Activate'}>
                       {user.is_active ? '🔴' : '🟢'}
@@ -513,26 +738,26 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                     <button onClick={() => handleDelete('user', user.id, `${user.first_name} ${user.last_name}`)} style={{ margin: '0 3px', background: 'none', border: 'none', cursor: 'pointer', color: '#D71920', fontSize: '18px' }} title="Delete">🗑️</button>
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ))}
+            </tbody>
+          </table>
+        )}
         <div style={{ marginTop: '20px', padding: '15px', background: '#F5F5F5', borderRadius: '8px' }}>
           <strong>Total:</strong> {users.length} | 
           <strong>Active:</strong> {users.filter(u => u.is_active).length} |
-          <strong>Admins:</strong> {users.filter(u => u.role === 'admin').length} |
+          <strong>Admins:</strong> {users.filter(u => u.role === 'admin' || u.role === 'super_admin').length} |
           <strong>Employees:</strong> {users.filter(u => u.role === 'employee').length}
         </div>
       </div>
     </div>
   );
 
-  // Modal
+  // ==================== MODAL ====================
   const renderModal = () => {
     if (!showModal) return null;
     
     const isEdit = !!editingItem;
-    const title = isEdit ? `Edit ${modalType}` : `Create New ${modalType}`;
+    const title = isEdit ? `Edit ${modalType.charAt(0).toUpperCase() + modalType.slice(1)}` : `Create New ${modalType.charAt(0).toUpperCase() + modalType.slice(1)}`;
     
     return (
       <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
@@ -541,7 +766,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
           
           {modalType === 'agency' && (
             <>
-              <input name="code" placeholder="Code" value={formData.code} onChange={handleInputChange} style={{ width: '100%', padding: '10px', marginBottom: '10px', border: '1px solid #ccc', borderRadius: '5px' }} />
+              <input name="code" placeholder="Code (e.g., ALG001)" value={formData.code} onChange={handleInputChange} style={{ width: '100%', padding: '10px', marginBottom: '10px', border: '1px solid #ccc', borderRadius: '5px' }} />
               <input name="name" placeholder="Name" value={formData.name} onChange={handleInputChange} style={{ width: '100%', padding: '10px', marginBottom: '10px', border: '1px solid #ccc', borderRadius: '5px' }} />
               <input name="city" placeholder="City" value={formData.city} onChange={handleInputChange} style={{ width: '100%', padding: '10px', marginBottom: '10px', border: '1px solid #ccc', borderRadius: '5px' }} />
               <input name="address" placeholder="Address" value={formData.address} onChange={handleInputChange} style={{ width: '100%', padding: '10px', marginBottom: '20px', border: '1px solid #ccc', borderRadius: '5px' }} />
@@ -550,7 +775,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
           
           {modalType === 'service' && (
             <>
-              <input name="code" placeholder="Code (e.g., A, B, W)" value={formData.code} onChange={handleInputChange} style={{ width: '100%', padding: '10px', marginBottom: '10px', border: '1px solid #ccc', borderRadius: '5px' }} />
+              <input name="code" placeholder="Code (e.g., A, W, D)" value={formData.code} onChange={handleInputChange} style={{ width: '100%', padding: '10px', marginBottom: '10px', border: '1px solid #ccc', borderRadius: '5px' }} />
               <input name="name" placeholder="Name" value={formData.name} onChange={handleInputChange} style={{ width: '100%', padding: '10px', marginBottom: '10px', border: '1px solid #ccc', borderRadius: '5px' }} />
               <input name="estimated_time" type="number" placeholder="Est. Time (minutes)" value={formData.estimated_time} onChange={handleInputChange} style={{ width: '100%', padding: '10px', marginBottom: '20px', border: '1px solid #ccc', borderRadius: '5px' }} />
             </>
@@ -573,6 +798,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                 <option value="employee">Employee</option>
                 <option value="admin">Admin</option>
                 <option value="client">Client</option>
+                <option value="vip_client">VIP Client</option>
               </select>
               <input name="phone" placeholder="Phone (optional)" value={formData.phone} onChange={handleInputChange} style={{ width: '100%', padding: '10px', marginBottom: '20px', border: '1px solid #ccc', borderRadius: '5px' }} />
               {!isEdit && <input name="password" placeholder="Password (default: 123456)" value={formData.password} onChange={handleInputChange} style={{ width: '100%', padding: '10px', marginBottom: '20px', border: '1px solid #ccc', borderRadius: '5px' }} />}
@@ -580,13 +806,32 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
           )}
           
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-            <button onClick={() => setShowModal(false)} style={{ padding: '10px 20px', background: '#6c757d', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer' }}>Cancel</button>
-            <button onClick={handleSubmit} style={{ padding: '10px 20px', background: '#0B2E59', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer' }}>{isEdit ? 'Update' : 'Create'}</button>
+            <button onClick={() => {
+              setShowModal(false);
+              setEditingItem(null);
+            }} style={{ padding: '10px 20px', background: '#6c757d', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer' }}>
+              Cancel
+            </button>
+            <button onClick={handleSubmit} disabled={modalLoading} style={{ padding: '10px 20px', background: '#0B2E59', color: 'white', border: 'none', borderRadius: '5px', cursor: modalLoading ? 'not-allowed' : 'pointer', opacity: modalLoading ? 0.7 : 1 }}>
+              {modalLoading ? 'Saving...' : (isEdit ? 'Update' : 'Create')}
+            </button>
           </div>
         </div>
       </div>
     );
   };
+
+  if (loading) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F5F7FA' }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ width: '40px', height: '40px', border: '3px solid #0B2E59', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 15px' }} />
+          <p style={{ color: '#0B2E59' }}>Loading...</p>
+        </div>
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      </div>
+    );
+  }
 
   return (
     <div style={{ minHeight: '100vh', background: '#F5F7FA', fontFamily: 'Arial, sans-serif' }}>
@@ -609,6 +854,9 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
       {/* Tabs */}
       <div style={{ background: 'white', borderBottom: '2px solid #E0E0E0', padding: '0 30px' }}>
         <div style={{ display: 'flex', gap: '20px' }}>
+          <button onClick={() => setActiveTab('dashboard')} style={{ padding: '15px 25px', background: 'none', border: 'none', borderBottom: activeTab === 'dashboard' ? '3px solid #0B2E59' : 'none', color: activeTab === 'dashboard' ? '#0B2E59' : '#666', cursor: 'pointer', fontWeight: activeTab === 'dashboard' ? 'bold' : 'normal' }}>
+            📊 Dashboard
+          </button>
           <button onClick={() => setActiveTab('agencies')} style={{ padding: '15px 25px', background: 'none', border: 'none', borderBottom: activeTab === 'agencies' ? '3px solid #0B2E59' : 'none', color: activeTab === 'agencies' ? '#0B2E59' : '#666', cursor: 'pointer', fontWeight: activeTab === 'agencies' ? 'bold' : 'normal' }}>
             🏢 Agencies ({agencies.length})
           </button>
@@ -627,6 +875,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
       {/* Content */}
       <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '30px' }}>
         {error && <div style={{ color: '#D71920', padding: '10px', background: '#FFEBEE', borderRadius: '5px', marginBottom: '20px' }}>{error}</div>}
+        {activeTab === 'dashboard' && renderDashboard()}
         {activeTab === 'agencies' && renderAgencies()}
         {activeTab === 'services' && renderServices()}
         {activeTab === 'counters' && renderCounters()}

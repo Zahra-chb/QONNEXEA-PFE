@@ -486,7 +486,6 @@ app.use('/api/priority', priorityRoutes);
 app.use('/api/tickets', ticketRoutes);
 app.use('/api/survey', surveyRoutes);
 app.use('/api/superadmin', superAdminRoutes);
-
 console.log('✅ Routes loaded:', [
   '/api/auth', '/api/employee', '/api/admin', '/api/queue',
   '/api/stats', '/api/priority', '/api/tickets'
@@ -1915,64 +1914,27 @@ app.get('/api/employee/counters/status', async (req, res) => {
 // Get all agencies
 // Get all agencies (exists)
 app.get('/api/admin/agencies', async (req, res) => {
-  try {
-    const agencies = await Agency.findAll();
-    res.json({ success: true, data: agencies });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
 });
 
 
 // Create agency
 app.post('/api/admin/agencies', async (req, res) => {
-  try {
-    const agency = await Agency.create(req.body);
-    res.status(201).json({ success: true, data: agency });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
+
 });
 
 // Get agency by ID
 app.get('/api/admin/agencies/:id', async (req, res) => {
-  try {
-    const agency = await Agency.findByPk(req.params.id);
-    if (!agency) {
-      return res.status(404).json({ success: false, error: 'Agency not found' });
-    }
-    res.json({ success: true, data: agency });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
+  
 });
 
 // Update agency
 app.put('/api/admin/agencies/:id', async (req, res) => {
-  try {
-    const agency = await Agency.findByPk(req.params.id);
-    if (!agency) {
-      return res.status(404).json({ success: false, error: 'Agency not found' });
-    }
-    await agency.update(req.body);
-    res.json({ success: true, data: agency });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
+ 
 });
 
 // Delete agency
 app.delete('/api/admin/agencies/:id', async (req, res) => {
-  try {
-    const agency = await Agency.findByPk(req.params.id);
-    if (!agency) {
-      return res.status(404).json({ success: false, error: 'Agency not found' });
-    }
-    await agency.update({ is_active: false });
-    res.json({ success: true, message: 'Agency deactivated' });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
+  
 });
 
 // Add services to agency
