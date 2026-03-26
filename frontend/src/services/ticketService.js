@@ -101,17 +101,17 @@ const ticketService = {
   },
 
   // Get queue status
-getQueueStatus: async (serviceCode = null) => {
-  try {
-    const backendUrl = getBackendUrl();
-    const url = serviceCode ? `/api/tickets/queue?serviceCode=${serviceCode}` : '/api/tickets/queue';
-    const response = await fetch(`${backendUrl}${url}`);
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-},
+  getQueueStatus: async (serviceCode = null) => {
+    try {
+      const backendUrl = getBackendUrl();
+      const url = serviceCode ? `/api/tickets/queue?serviceCode=${serviceCode}` : '/api/tickets/queue';
+      const response = await fetch(`${backendUrl}${url}`);
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  },
 
   // Get ticket by ID
   getTicket: async (ticketId) => {
@@ -336,17 +336,18 @@ getQueueStatus: async (serviceCode = null) => {
     }
   },
 
-// Add this function to get all counters
-getAllCounters: async () => {
-  try {
-    const backendUrl = getBackendUrl();
-    const response = await fetch(`${backendUrl}/api/counters`);
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    return { success: false, error: error.message, counters: [] };
-  }
-},
+  // Add this function to get all counters
+  getAllCounters: async () => {
+    try {
+      const backendUrl = getBackendUrl();
+      const response = await fetch(`${backendUrl}/api/counters`);
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      return { success: false, error: error.message, counters: [] };
+    }
+  },
+  
   // Prioritize ticket (admin)
   prioritizeTicket: async (ticketId, priority, reason = '') => {
     try {
@@ -370,6 +371,5 @@ getAllCounters: async () => {
     }
   }
 };
-
 
 export default ticketService;

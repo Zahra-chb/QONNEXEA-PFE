@@ -252,7 +252,7 @@ class StatsService {
     }
 
     tickets.forEach(ticket => {
-      const hour = ticket.createdAt.getHours();
+     const hour = new Date(ticket.createdAt).getHours();
       hourlyCount[hour]++;
     });
 
@@ -479,7 +479,7 @@ class StatsService {
     // Check peak hours
     const hourlyCounts = {};
     tickets.forEach(ticket => {
-      const hour = ticket.createdAt.getHours();
+     new Date(ticket.createdAt).getHours()
       hourlyCounts[hour] = (hourlyCounts[hour] || 0) + 1;
     });
 

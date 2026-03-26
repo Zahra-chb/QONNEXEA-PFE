@@ -1,5 +1,3 @@
-// frontend/src/pages/EmployeeDashboard.jsx
-
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
@@ -138,7 +136,15 @@ const EmployeeDashboard = () => {
   }, [counter, counterLoading, employee, loadEmployeeCounter]);
 
   useEffect(() => {
-    const socketUrl = 'http://localhost:5000';
+    console.log('🔍 Counter state:', counter);
+    if (counter) {
+      console.log('✅ Counter loaded:', counter);
+    }
+  }, [counter]);
+
+  // Connexion WebSocket
+  useEffect(() => {
+    const socketUrl = 'http://10.72.3.248:5000';
     const newSocket = io(socketUrl, {
       transports: ['websocket', 'polling'],
       withCredentials: true
@@ -189,7 +195,7 @@ const EmployeeDashboard = () => {
     
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/employee/call-next', {
+      const response = await fetch('http://10.72.3.248:5000/api/employee/call-next', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -231,7 +237,7 @@ const EmployeeDashboard = () => {
     
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/employee/start-serving', {
+      const response = await fetch('http://10.72.3.248:5000/api/employee/start-serving', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -270,7 +276,7 @@ const EmployeeDashboard = () => {
     
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/employee/complete', {
+      const response = await fetch('http://10.72.3.248:5000/api/employee/complete', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -309,7 +315,7 @@ const EmployeeDashboard = () => {
     
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:5000/api/tickets/${currentTicket.id}/cancel`, {
+      const response = await fetch(`http://10.72.3.248:5000/api/tickets/${currentTicket.id}/cancel`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -485,18 +491,18 @@ const EmployeeDashboard = () => {
                     <th>TYPE</th>
                     <th>VIP</th>
                     <th>WAITING</th>
-                   </tr>
+                  </tr>
                 </thead>
                 <tbody>
                   {queueList.map((ticket, index) => (
                     <tr key={ticket.id || index} className={index === 0 ? 'next-ticket' : ''}>
-                       <td>{index + 1}</td>
+                      <td>{index + 1}</td>
                       <td className="ticket-cell">{ticket.number}</td>
-                       <td><span className="service-badge">{ticket.service}</span></td>
-                       <td>{getTicketTypeBadge(ticket.ticket_type)}</td>
-                       <td>{ticket.is_vip ? '⭐ VIP' : '—'}</td>
+                      <td><span className="service-badge">{ticket.service}</span></td>
+                      <td>{getTicketTypeBadge(ticket.ticket_type)}</td>
+                      <td>{ticket.is_vip ? '⭐ VIP' : '—'}</td>
                       <td className="time-cell">{formatWaitTime(ticket.created_at)}</td>
-                     </tr>
+                    </tr>
                   ))}
                 </tbody>
               </table>

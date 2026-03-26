@@ -1,34 +1,34 @@
 // frontend/src/services/authService.js
 
 // CHANGE THIS LINE:
-const API_URL = 'http://localhost:5000/api';
-// The rest stays the same
+const API_URL = 'http://10.72.3.248:5000/api';
 const TOKEN_KEY = 'auth_token';
 const USER_KEY = 'user_data';
 
 const authService = {
   login: async (email, password) => {
-  try {
-    const response = await fetch('http://localhost:5000/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
-    });
-    
-    const data = await response.json();
-    
-    if (data.success && data.token) {
-      // ✅ Make sure BOTH of these are set
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('auth_token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
-      return { success: true, user: data.user, token: data.token };
+    try {
+      const response = await fetch(`${API_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      
+      const data = await response.json();
+      
+      if (data.success && data.token) {
+        // ✅ Make sure BOTH of these are set
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('auth_token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.user));
+        return { success: true, user: data.user, token: data.token };
+      }
+      return { success: false, error: data.error };
+    } catch (error) {
+      console.error('❌ Login error:', error);
+      return { success: false, error: error.message };
     }
-    return { success: false, error: data.error };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-},
+  },
 
   getCurrentUser: () => {
     const userStr = localStorage.getItem(USER_KEY);

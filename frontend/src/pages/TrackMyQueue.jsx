@@ -20,7 +20,7 @@ const TrackMyQueue = () => {
 
   // Connect to WebSocket
   useEffect(() => {
-    const socketUrl = 'http://10.158.95.243:5000';
+    const socketUrl = 'http://localhost:5000';
     console.log('🔌 Connecting to WebSocket...');
     
     const newSocket = io(socketUrl, {

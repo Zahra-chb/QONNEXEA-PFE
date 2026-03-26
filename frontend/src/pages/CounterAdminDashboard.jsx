@@ -122,7 +122,7 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
   const loadTodayStats = async () => {
     try {
       const token = authService.getToken();
-      const response = await fetch('http://10.254.49.248:5000/api/stats/daily', {
+      const response = await fetch('http://localhost:5000/api/stats/daily', {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await response.json();
@@ -151,7 +151,7 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
       setLoadingAppointments(true);
       setAppointmentError('');
       const token = authService.getToken();
-      const response = await fetch('http://10.254.49.248:5000/api/admin/appointments', {
+      const response = await fetch('http://localhost:5000/api/admin/appointments', {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await response.json();
@@ -171,7 +171,7 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
   const loadAdvisors = async () => {
     try {
       const token = authService.getToken();
-      const response = await fetch('http://10.254.49.248:5000/api/vip/advisors', {
+      const response = await fetch('http://localhost:5000/api/vip/advisors', {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await response.json();
@@ -186,7 +186,7 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
   const confirmAppointment = async (appointmentId, advisorId) => {
     try {
       const token = authService.getToken();
-      const response = await fetch(`http://10.254.49.248:5000/api/admin/appointments/${appointmentId}/confirm`, {
+      const response = await fetch(`http://localhost:5000/api/admin/appointments/${appointmentId}/confirm`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -211,7 +211,7 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     const cancelReason = prompt('Raison de l\'annulation (optionnel):');
     try {
       const token = authService.getToken();
-      const response = await fetch(`http://10.254.49.248:5000/api/admin/appointments/${appointmentId}/cancel`, {
+      const response = await fetch(`http://localhost:5000/api/admin/appointments/${appointmentId}/cancel`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
