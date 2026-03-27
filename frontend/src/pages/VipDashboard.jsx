@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import authService from '../services/authService';
+import { API_URL } from '../config';  // ← ADD THIS LINE
+
 
 const VipDashboard = ({ user, onLogout }) => {
   const [showAppointmentForm, setShowAppointmentForm] = useState(false);
@@ -29,20 +31,20 @@ const VipDashboard = ({ user, onLogout }) => {
 
   // Ajoute avant le return du composant
 const loadBookedSlots = async (date, serviceId) => {
-  try {
-    const token = authService.getToken();
-    const response = await fetch(
-      `http://localhost:5000/api/vip/available-slots?date=${date}&serviceId=${serviceId}`,
-      { headers: { 'Authorization': `Bearer ${token}` } }
-    );
-    const data = await response.json();
-    if (data.success) {
-      setBookedSlots(data.bookedSlots || []); // Stocke les créneaux pris
+    try {
+      const token = authService.getToken();
+      const response = await fetch(
+        `${API_URL}/api/vip/available-slots?date=${date}&serviceId=${serviceId}`,  // ← CHANGE HERE
+        { headers: { 'Authorization': `Bearer ${token}` } }
+      );
+      const data = await response.json();
+      if (data.success) {
+        setBookedSlots(data.bookedSlots || []);
+      }
+    } catch (err) {
+      console.error('Error loading slots:', err);
     }
-  } catch (err) {
-    console.error('Error loading slots:', err);
-  }
-};
+  };
 
 // Appelle cette fonction quand la date ou le service change
 useEffect(() => {
@@ -55,7 +57,7 @@ useEffect(() => {
   const loadNotifications = async () => {
     try {
       const token = authService.getToken();
-      const response = await fetch('http://localhost:5000/api/notifications', {
+      const response = await fetch(`${API_URL}/api/notifications`, {  // ← CHANGE HERE
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
@@ -68,12 +70,12 @@ useEffect(() => {
       console.error('Error loading notifications:', err);
     }
   };
-
   // Marquer comme lu
+    // Update markAsRead function:
   const markAsRead = async (id) => {
     try {
       const token = authService.getToken();
-      await fetch(`http://localhost:5000/api/notifications/${id}/read`, {
+      await fetch(`${API_URL}/api/notifications/${id}/read`, {  // ← CHANGE HERE
         method: 'PUT',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -83,11 +85,11 @@ useEffect(() => {
     }
   };
 
-  // Marquer tout comme lu
+  // Update markAllAsRead function:
   const markAllAsRead = async () => {
     try {
       const token = authService.getToken();
-      await fetch('http://localhost:5000/api/notifications/read-all', {
+      await fetch(`${API_URL}/api/notifications/read-all`, {  // ← CHANGE HERE
         method: 'PUT',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -97,13 +99,14 @@ useEffect(() => {
     }
   };
 
+
   // Charger les rendez-vous du client
   useEffect(() => {
     const loadAppointments = async () => {
       try {
         setLoading(true);
         const token = authService.getToken();
-        const response = await fetch('http://localhost:5000/api/vip/appointments', {
+        const response = await fetch(`${API_URL}/api/vip/appointments`, {  // ← CHANGE HERE
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const data = await response.json();
@@ -112,7 +115,7 @@ useEffect(() => {
         if (data.success) {
           setAppointments(data.appointments || []);
         } else {
-          setError('Erreur chargement rendez-vous');
+          setError('Error loading appointments');
         }
       } catch (err) {
         console.error('Error loading appointments:', err);
@@ -124,17 +127,16 @@ useEffect(() => {
 
     const loadServices = async () => {
       try {
-        const response = await fetch('http://localhost:5000/api/services');
+        const response = await fetch(`${API_URL}/api/services`);  // ← CHANGE HERE
         const data = await response.json();
-        console.log('📦 Réponse API services:', data);
+        console.log('📦 Services response:', data);
         
         if (data.success && data.services) {
           setServices(data.services);
-          console.log('✅ Services chargés:', data.services);
         } else if (data.services) {
           setServices(data.services);
         } else {
-          console.error('Format de réponse inattendu:', data);
+          console.error('Unexpected response format:', data);
         }
       } catch (err) {
         console.error('Error loading services:', err);
@@ -145,7 +147,6 @@ useEffect(() => {
     loadServices();
     loadNotifications();
 
-    // Rafraîchir les notifications toutes les 30 secondes
     const interval = setInterval(loadNotifications, 30000);
     return () => clearInterval(interval);
   }, []);
@@ -167,7 +168,7 @@ useEffect(() => {
     });
   };
 
-  const handleSubmitAppointment = async (e) => {
+ const handleSubmitAppointment = async (e) => {
     e.preventDefault();
     setLoading(true);
     
@@ -175,7 +176,7 @@ useEffect(() => {
       const token = authService.getToken();
       const appointmentDateTime = `${formData.date}T${formData.time}:00`;
       
-      const response = await fetch('http://localhost:5000/api/vip/appointment/create', {
+      const response = await fetch(`${API_URL}/api/vip/appointment/create`, {  // ← CHANGE HERE
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -191,7 +192,7 @@ useEffect(() => {
       const data = await response.json();
       
       if (data.success) {
-        alert('✅ Demande de rendez-vous envoyée');
+        alert('✅ Appointment request sent');
         setShowAppointmentForm(false);
         setFormData({
           serviceId: '',
@@ -202,8 +203,8 @@ useEffect(() => {
           notes: ''
         });
         
-        // Recharger les rendez-vous
-        const appointmentsRes = await fetch('http://localhost:5000/api/vip/appointments', {
+        // Reload appointments
+        const appointmentsRes = await fetch(`${API_URL}/api/vip/appointments`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const appointmentsData = await appointmentsRes.json();

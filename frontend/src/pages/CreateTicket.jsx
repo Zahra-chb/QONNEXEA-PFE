@@ -12,27 +12,36 @@ const CreateTicket = () => {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    const loadServices = async () => {
-      try {
-        setLoading(true);
-        const response = await ticketService.getServices();
-        
-        if (response.success && response.services && response.services.length > 0) {
-          setServices(response.services);
-          setError('');
-        } else {
-          setError('No services available');
-        }
-      } catch (err) {
-        setError('Cannot connect to backend. Please make sure it is running.');
-      } finally {
-        setLoading(false);
-      }
-    };
+  // frontend/src/pages/CreateTicket.jsx
 
-    loadServices();
-  }, []);
+useEffect(() => {
+  const loadServices = async () => {
+    try {
+      setLoading(true);
+      const response = await ticketService.getServices();
+      console.log('📥 CreateTicket received:', response);
+      console.log('📥 response.success:', response.success);
+      console.log('📥 response.services:', response.services);
+      console.log('📥 response.services length:', response.services?.length);
+      
+      if (response.success && response.services && response.services.length > 0) {
+        console.log('✅ Setting services:', response.services);
+        setServices(response.services);
+        setError('');
+      } else {
+        console.log('❌ No services found');
+        setError('No services available');
+      }
+    } catch (err) {
+      console.error('❌ Error in loadServices:', err);
+      setError('Cannot connect to backend. Please make sure it is running.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  loadServices();
+}, []);
 
 // In handleServiceClick function, add localStorage save:
 

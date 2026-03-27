@@ -6,8 +6,8 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Tablet from './pages/Tablet';
 import QrScanResult from './pages/QrScanResult';
 import CreateTicket from './pages/CreateTicket';
-import QueuePage from './pages/QueuePage';           // Pour tickets VIRTUELS
-import TrackQueue from './pages/TrackQueue';          // Pour tickets PHYSIQUES
+import QueuePage from './pages/QueuePage';
+import TrackQueue from './pages/TrackQueue';
 import Satisfaction from './pages/Satisfaction';
 import FAQ from './pages/FAQ';
 import SupportChat from './pages/SupportChat';
@@ -28,35 +28,25 @@ function App() {
   const [employeeUser, setEmployeeUser] = useState(null);
   const [adminUser, setAdminUser] = useState(null);
 
-  // ✅ SESSION - Garder la connexion après rafraîchissement
+  // Session restoration
   useEffect(() => {
-    console.log('🔍 Vérification localStorage...');
     const token = localStorage.getItem('token');
     const userStr = localStorage.getItem('user');
-    
-    console.log('📦 token:', token ? 'oui' : 'non');
-    console.log('📦 userStr:', userStr);
     
     if (token && userStr) {
       try {
         const user = JSON.parse(userStr);
-        console.log('👤 Utilisateur trouvé:', user);
         
         if (user.is_vip || user.role === 'vip_client' || (user.role === 'client' && user.is_vip)) {
-          console.log('✅ VIP détecté, restauration...');
           setVipUser(user);
         } else if (user.role === 'employee') {
-          console.log('✅ Employé détecté, restauration...');
           setEmployeeUser(user);
         } else if (user.role === 'admin' || user.role === 'super_admin') {
-          console.log('✅ Admin détecté, restauration...');
           setAdminUser(user);
         }
       } catch (e) {
-        console.error('❌ Erreur parsing:', e);
+        console.error('Error parsing user:', e);
       }
-    } else {
-      console.log('🚫 Aucune session trouvée');
     }
   }, []);
 
@@ -64,7 +54,6 @@ function App() {
     <Router>
       <div className="App">
         <Routes>
-
           {/* ===== PAGES PUBLIQUES ===== */}
           <Route path="/" element={<Tablet />} />
           <Route path="/tablet" element={<Tablet />} />
@@ -75,8 +64,8 @@ function App() {
           <Route path="/support" element={<SupportChat />} />
 
           {/* ===== SUIVI DES TICKETS ===== */}
-          <Route path="/queue" element={<QueuePage />} />           {/* VIRTUELS */}
-          <Route path="/track-queue" element={<TrackQueue />} />    {/* PHYSIQUES */}
+          <Route path="/queue" element={<QueuePage />} />
+          <Route path="/track-queue" element={<TrackQueue />} />
 
           {/* ===== SATISFACTION ===== */}
           <Route path="/satisfaction" element={<Satisfaction />} />
@@ -103,6 +92,7 @@ function App() {
           />
 
           {/* ===== VIP ===== */}
+          <Route path="/vip-login" element={<VipLogin />} />  {/* ← ADD THIS LINE */}
           <Route
             path="/vip"
             element={
@@ -121,9 +111,29 @@ function App() {
             }
           />
 
-          {/* ===== ADMIN ===== */}
+          {/* ===== ADMIN (Counter Admin) ===== */}
+          <Route path="/admin-login" element={<AdminLogin />} />  {/* ← ADD THIS LINE */}
           <Route
             path="/admin"
+            element={
+              adminUser ? (
+                <CounterAdminDashboard
+                  admin={adminUser}
+                  onLogout={() => {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    setAdminUser(null);
+                  }}
+                />
+              ) : (
+                <AdminLogin onLogin={(user) => setAdminUser(user)} />
+              )
+            }
+          />
+
+          {/* ===== COUNTER ADMIN DASHBOARD ===== */}
+          <Route
+            path="/counter-admin"
             element={
               adminUser ? (
                 <CounterAdminDashboard
@@ -146,8 +156,8 @@ function App() {
             path="/superadmin"
             element={
               <SuperAdminDashboard
-  admin={{ first_name: 'Super', last_name: 'Admin' }}
-  onLogout={() => {
+                admin={{ first_name: 'Super', last_name: 'Admin' }}
+                onLogout={() => {
                   localStorage.removeItem('token');
                   localStorage.removeItem('user');
                   window.location.href = '/';
@@ -155,7 +165,6 @@ function App() {
               />
             }
           />
-
         </Routes>
       </div>
     </Router>

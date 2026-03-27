@@ -1,7 +1,9 @@
+// backend/src/routes/employeeRoutes.js
+
 const express = require('express');
 const router = express.Router();
-const { authMiddleware, requireEmployee } = require('../middlewares/auth');
 const employeeController = require('../controllers/employeeController');
+const { authMiddleware, requireEmployee } = require('../middlewares/auth');
 
 // All routes require employee authentication
 router.use(authMiddleware);

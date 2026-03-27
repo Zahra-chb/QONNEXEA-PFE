@@ -1,13 +1,12 @@
 // frontend/src/pages/VipLogin.jsx
 
 import React, { useState } from 'react';
-//import { useNavigate } from 'react-router-dom';
 import authService from '../services/authService';
 
 const VipLogin = ({ onLogin }) => {
-  //const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('vip1@agb.dz');
+  const [password, setPassword] = useState('1234');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -22,33 +21,26 @@ const VipLogin = ({ onLogin }) => {
       if (response.success) {
         const user = response.user;
         
-        console.log('🔍 USER COMPLET:', JSON.stringify(user, null, 2));
-        console.log('🔍 is_vip:', user.is_vip);
-        console.log('🔍 type is_vip:', typeof user.is_vip);
-        console.log('🔍 role:', user.role);
-        
-        // Vérifier si l'utilisateur a les privilèges VIP
         if (user.is_vip || user.role === 'vip_client' || (user.role === 'client' && user.is_vip == 1)) {
-          
-          // ✅ SAUVEGARDE DANS LOCALSTORAGE
           localStorage.setItem('token', response.token);
           localStorage.setItem('user', JSON.stringify(user));
           
-          console.log('✅ Session sauvegardée dans localStorage');
+          if (onLogin) {
+            onLogin(user);
+          }
           
-          // Appeler onLogin avec l'utilisateur
-          onLogin(user);
-          
+          window.location.href = '/vip';
         } else {
           setError('This account does not have VIP privileges');
+          setLoading(false);
         }
       } else {
         setError(response.error || 'Invalid email or password');
+        setLoading(false);
       }
     } catch (err) {
       console.error('❌ Login error:', err);
       setError('Login failed. Please try again.');
-    } finally {
       setLoading(false);
     }
   };
@@ -63,7 +55,6 @@ const VipLogin = ({ onLogin }) => {
       padding: '20px',
       fontFamily: 'Arial, sans-serif'
     }}>
-      
       <div style={{ 
         background: 'white', 
         borderRadius: '15px',
@@ -72,29 +63,14 @@ const VipLogin = ({ onLogin }) => {
         maxWidth: '400px',
         boxShadow: '0 10px 30px rgba(0,0,0,0.2)'
       }}>
-        
         <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-          <h1 style={{ 
-            fontSize: '48px', 
-            fontWeight: 'bold', 
-            color: '#0B2E59', 
-            marginBottom: '5px',
-            letterSpacing: '2px'
-          }}>
-            AGB
-          </h1>
+          <h1 style={{ fontSize: '48px', fontWeight: 'bold', color: '#0B2E59', marginBottom: '5px' }}>AGB</h1>
           <p style={{ color: '#D71920', fontSize: '16px', fontWeight: 'bold' }}>⭐ VIP ACCESS</p>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: '20px' }}>
-            <label style={{ 
-              display: 'block', 
-              marginBottom: '8px', 
-              color: '#333',
-              fontSize: '14px',
-              fontWeight: 'bold'
-            }}>
+            <label style={{ display: 'block', marginBottom: '8px', color: '#333', fontSize: '14px', fontWeight: 'bold' }}>
               Email
             </label>
             <input
@@ -109,36 +85,48 @@ const VipLogin = ({ onLogin }) => {
                 fontSize: '16px',
                 outline: 'none'
               }}
-              placeholder="Enter your email"
+              placeholder="vip1@agb.dz"
               required
             />
           </div>
 
           <div style={{ marginBottom: '25px' }}>
-            <label style={{ 
-              display: 'block', 
-              marginBottom: '8px', 
-              color: '#333',
-              fontSize: '14px',
-              fontWeight: 'bold'
-            }}>
+            <label style={{ display: 'block', marginBottom: '8px', color: '#333', fontSize: '14px', fontWeight: 'bold' }}>
               Password
             </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '12px 15px',
-                border: '2px solid #E0E0E0',
-                borderRadius: '8px',
-                fontSize: '16px',
-                outline: 'none'
-              }}
-              placeholder="Enter your password"
-              required
-            />
+            <div style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '12px 15px',
+                  border: '2px solid #E0E0E0',
+                  borderRadius: '8px',
+                  fontSize: '16px',
+                  outline: 'none',
+                  paddingRight: '45px'
+                }}
+                placeholder="Enter your password"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                style={{
+                  position: 'absolute',
+                  right: '12px',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '18px',
+                  padding: '0'
+                }}
+              >
+                {showPassword ? '👁️' : '👁️‍🗨️'}
+              </button>
+            </div>
           </div>
 
           {error && (

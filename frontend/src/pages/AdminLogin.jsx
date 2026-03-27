@@ -2,12 +2,12 @@
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import authService from '../services/authService';
 
 const AdminLogin = ({ onLogin }) => {
   const navigate = useNavigate();
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('admin@bank.com');
+  const [password, setPassword] = useState('admin123');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -16,30 +16,33 @@ const AdminLogin = ({ onLogin }) => {
     setLoading(true);
     setError('');
 
+    const API_URL = 'http://10.197.202.243:5000';
+    
     try {
-      // For admin login, we use email field with username
-      const email = username.includes('@') ? username : `${username}@bank.com`;
-      
-      // Utiliser fetch directement au lieu de authService.login
-      const response = await fetch('http://localhost:5000/api/auth/login', {
+      const response = await fetch(`${API_URL}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
       });
 
       const data = await response.json();
+      console.log('Login response:', data);
       
       if (data.success) {
         const user = data.user;
         
-        // Check if user is admin
-        if (['admin', 'super_admin', 'counter_admin'].includes(user.role)) {
-          
-          // ✅ SAUVEGARDE DANS LOCALSTORAGE
+        if (user.role === 'admin' || user.role === 'super_admin') {
           localStorage.setItem('token', data.token);
+          localStorage.setItem('auth_token', data.token);
           localStorage.setItem('user', JSON.stringify(user));
           
-          onLogin(user);
+          if (onLogin) onLogin(user);
+          
+          if (user.role === 'super_admin') {
+            navigate('/superadmin');
+          } else if (user.role === 'admin') {
+            navigate('/counter-admin');
+          }
         } else {
           setError('This account does not have admin privileges');
         }
@@ -47,7 +50,7 @@ const AdminLogin = ({ onLogin }) => {
         setError(data.error || 'Invalid username or password');
       }
     } catch (err) {
-      console.error('❌ Login error:', err);
+      console.error('Login error:', err);
       setError('Login failed. Please try again.');
     } finally {
       setLoading(false);
@@ -61,10 +64,8 @@ const AdminLogin = ({ onLogin }) => {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: '20px',
-      fontFamily: 'Arial, sans-serif'
+      padding: '20px'
     }}>
-      
       <div style={{ 
         background: 'white', 
         borderRadius: '15px',
@@ -73,35 +74,20 @@ const AdminLogin = ({ onLogin }) => {
         maxWidth: '400px',
         boxShadow: '0 10px 30px rgba(0,0,0,0.2)'
       }}>
-        
         <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-          <h1 style={{ 
-            fontSize: '48px', 
-            fontWeight: 'bold', 
-            color: '#0B2E59', 
-            marginBottom: '5px',
-            letterSpacing: '2px'
-          }}>
-            AGB
-          </h1>
+          <h1 style={{ fontSize: '48px', fontWeight: 'bold', color: '#0B2E59' }}>AGB</h1>
           <p style={{ color: '#666', fontSize: '14px' }}>Administration des guichets</p>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: '20px' }}>
-            <label style={{ 
-              display: 'block', 
-              marginBottom: '8px', 
-              color: '#333',
-              fontSize: '14px',
-              fontWeight: 'bold'
-            }}>
-              Nom d'utilisateur
+            <label style={{ display: 'block', marginBottom: '8px', color: '#333', fontSize: '14px', fontWeight: 'bold' }}>
+              Email
             </label>
             <input
               type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               style={{
                 width: '100%',
                 padding: '12px 15px',
@@ -110,36 +96,49 @@ const AdminLogin = ({ onLogin }) => {
                 fontSize: '16px',
                 outline: 'none'
               }}
-              placeholder="Entrez votre nom d'utilisateur"
+              placeholder="admin@bank.com"
               required
             />
           </div>
 
           <div style={{ marginBottom: '25px' }}>
-            <label style={{ 
-              display: 'block', 
-              marginBottom: '8px', 
-              color: '#333',
-              fontSize: '14px',
-              fontWeight: 'bold'
-            }}>
+            <label style={{ display: 'block', marginBottom: '8px', color: '#333', fontSize: '14px', fontWeight: 'bold' }}>
               Mot de passe
             </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '12px 15px',
-                border: '2px solid #E0E0E0',
-                borderRadius: '8px',
-                fontSize: '16px',
-                outline: 'none'
-              }}
-              placeholder="Entrez votre mot de passe"
-              required
-            />
+            <div style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '12px 15px',
+                  border: '2px solid #E0E0E0',
+                  borderRadius: '8px',
+                  fontSize: '16px',
+                  outline: 'none',
+                  paddingRight: '45px'
+                }}
+                placeholder="••••••••"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                style={{
+                  position: 'absolute',
+                  right: '12px',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '18px',
+                  padding: '0',
+                  color: '#666'
+                }}
+              >
+                {showPassword ? '👁️' : '👁️‍🗨️'}
+              </button>
+            </div>
           </div>
 
           {error && (
@@ -185,7 +184,9 @@ const AdminLogin = ({ onLogin }) => {
           color: '#666'
         }}>
           <p style={{ fontWeight: 'bold', marginBottom: '8px' }}>Comptes de test :</p>
-          <div>admin@bank.com / admin123</div>
+          <div>👑 Super Admin: super@bank.com / superadmin123 → Enterprise Dashboard</div>
+          <div style={{ marginTop: '5px' }}>📊 Admin: admin@bank.com / admin123 → Counter Dashboard</div>
+          <div style={{ marginTop: '5px' }}>👔 Employee: employee@bank.com / employee123 → Employee Dashboard</div>
         </div>
       </div>
     </div>

@@ -35,7 +35,7 @@ const TrackQueue = () => {
     }
   };
 
-  const handleTrackWithId = async (number) => {
+   const handleTrackWithId = async (number) => {
     setLoading(true);
     setError('');
     try {
@@ -175,15 +175,14 @@ const TrackQueue = () => {
             </div>
           )}
 
-          <button 
-            className="track-back-btn"
-            onClick={() => {
-              setTicket(null);
-              setTicketNumber('');
-            }}
-          >
-            ← Track another ticket
-          </button>
+          {/* Only Refresh button - no "Track another ticket" */}
+<button 
+  className="track-back-btn"
+  onClick={() => handleTrackWithId(ticketNumber)}
+  style={{ marginTop: '20px', width: '100%' }}
+>
+  🔄 Refresh Position
+</button>
         </div>
       )}
 

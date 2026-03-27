@@ -1,29 +1,29 @@
 // frontend/src/services/authService.js
 
-// CHANGE THIS LINE:
-const API_URL = 'http://loclhost:5000/api';
-const TOKEN_KEY = 'auth_token';
-const USER_KEY = 'user_data';
-
 const authService = {
   login: async (email, password) => {
+    const API_URL = 'http://10.197.202.243:5000';
+    console.log('🔍 Login URL:', `${API_URL}/api/auth/login`);
+    
     try {
-      const response = await fetch(`${API_URL}/auth/login`, {
+      const response = await fetch(`${API_URL}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
       });
       
       const data = await response.json();
+      console.log('📥 Login response:', data);
       
       if (data.success && data.token) {
-        // ✅ Make sure BOTH of these are set
         localStorage.setItem('token', data.token);
         localStorage.setItem('auth_token', data.token);
         localStorage.setItem('user', JSON.stringify(data.user));
         return { success: true, user: data.user, token: data.token };
       }
-      return { success: false, error: data.error };
+      
+      return { success: false, error: data.error || 'Login failed' };
+      
     } catch (error) {
       console.error('❌ Login error:', error);
       return { success: false, error: error.message };
@@ -31,8 +31,13 @@ const authService = {
   },
 
   getCurrentUser: () => {
-    const userStr = localStorage.getItem(USER_KEY);
-    return userStr ? JSON.parse(userStr) : null;
+    const userStr = localStorage.getItem('user');
+    if (!userStr) return null;
+    try {
+      return JSON.parse(userStr);
+    } catch (error) {
+      return null;
+    }
   },
 
   getToken: () => {
@@ -40,18 +45,13 @@ const authService = {
   },
 
   logout: () => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    console.log('👋 Logged out');
+    localStorage.removeItem('token');
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('user');
   },
 
   isAuthenticated: () => {
-    return !!localStorage.getItem(TOKEN_KEY);
-  },
-
-  isEmployee: () => {
-    const user = authService.getCurrentUser();
-    return user && ['employee', 'admin', 'super_admin'].includes(user.role);
+    return !!localStorage.getItem('token');
   }
 };
 

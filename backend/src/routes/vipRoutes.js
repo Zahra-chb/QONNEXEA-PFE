@@ -1,10 +1,12 @@
+// backend/src/routes/vipRoutes.js
+
 const express = require('express');
-console.log('✅ vipRoutes.js chargé avec route /create');
 const router = express.Router();
 const { Appointment, Ticket, Service, Advisor, User } = require('../models');
 const { authMiddleware } = require('../middlewares/auth');
 const { Op } = require('sequelize');
-// Obtenir la liste des conseillers
+
+// Get advisors list
 router.get('/advisors', async (req, res) => {
   try {
     const advisors = await Advisor.findAll({
@@ -18,11 +20,12 @@ router.get('/advisors', async (req, res) => {
     
     res.json({ success: true, advisors });
   } catch (error) {
+    console.error('Error loading advisors:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
-// Obtenir les créneaux disponibles
+// Get available slots
 router.get('/available-slots', authMiddleware, async (req, res) => {
   try {
     const { date, serviceId } = req.query;
@@ -31,58 +34,49 @@ router.get('/available-slots', authMiddleware, async (req, res) => {
       return res.status(400).json({ success: false, error: 'Date and serviceId required' });
     }
     
-    // Récupérer les rendez-vous déjà pris pour cette date
+    // Get booked appointments for this date
     const bookedAppointments = await Appointment.findAll({
       where: {
         scheduled_time: {
           [Op.between]: [`${date} 00:00:00`, `${date} 23:59:59`]
         },
-        service_id: serviceId
+        service_id: serviceId,
+        status: { [Op.ne]: 'cancelled' }
       }
     });
     
-    // Extraire les heures des rendez-vous pris
     const bookedTimes = bookedAppointments.map(apt => {
       const time = new Date(apt.scheduled_time);
       return `${time.getHours().toString().padStart(2,'0')}:${time.getMinutes().toString().padStart(2,'0')}`;
     });
     
-    res.json({ 
-      success: true, 
-      bookedSlots: bookedTimes 
-    });
+    res.json({ success: true, bookedSlots: bookedTimes });
     
   } catch (error) {
-    console.error('❌ Error loading slots:', error);
+    console.error('Error loading slots:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
-// Créer un rendez-vous (demande)
+
+// Create appointment (VIP only)
 router.post('/appointment/create', authMiddleware, async (req, res) => {
-  console.log('='.repeat(50));
-  console.log('🔍 NOUVELLE DEMANDE DE RENDEZ-VOUS');
-  console.log('📥 Données reçues:', JSON.stringify(req.body, null, 2));
-  console.log('👤 Utilisateur:', req.user?.id, req.user?.email);
-  console.log('='.repeat(50));
-  
   try {
     const { serviceId, scheduledTime, notes } = req.body;
     const userId = req.user.id;
     
-    console.log('📌 serviceId:', serviceId);
-    console.log('📌 scheduledTime:', scheduledTime);
-    console.log('📌 notes:', notes);
+    // Check if user is VIP
+    const user = await User.findByPk(userId);
+    if (!user.is_vip && user.role !== 'vip_client') {
+      return res.status(403).json({ success: false, error: 'VIP access required' });
+    }
     
-    // Vérifier le service
+    // Check service exists
     const service = await Service.findByPk(serviceId);
     if (!service) {
-      console.log('❌ Service non trouvé:', serviceId);
       return res.status(404).json({ success: false, error: 'Service not found' });
     }
-    console.log('✅ Service trouvé:', service.name);
     
-    // CRÉER UN RENDEZ-VOUS, PAS UN TICKET !
-    console.log('📝 Création du rendez-vous...');
+    // Create appointment
     const appointment = await Appointment.create({
       user_id: userId,
       service_id: serviceId,
@@ -92,12 +86,9 @@ router.post('/appointment/create', authMiddleware, async (req, res) => {
       confirmation_status: 'pending'
     });
     
-    console.log('✅ Rendez-vous créé avec ID:', appointment.id);
-    console.log('='.repeat(50));
-    
     res.status(201).json({
       success: true,
-      message: 'Demande de rendez-vous envoyée',
+      message: 'Appointment request sent',
       appointment: {
         id: appointment.id,
         scheduled_time: appointment.scheduled_time,
@@ -106,12 +97,12 @@ router.post('/appointment/create', authMiddleware, async (req, res) => {
     });
     
   } catch (error) {
-    console.error('❌ ERREUR VIP:', error);
+    console.error('Error creating appointment:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
-// Récupérer les rendez-vous du client
+// Get user's appointments
 router.get('/appointments', authMiddleware, async (req, res) => {
   try {
     const appointments = await Appointment.findAll({
@@ -133,6 +124,7 @@ router.get('/appointments', authMiddleware, async (req, res) => {
     
     res.json({ success: true, appointments });
   } catch (error) {
+    console.error('Error loading appointments:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

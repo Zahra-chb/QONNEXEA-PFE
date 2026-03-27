@@ -6,6 +6,8 @@ class QRService {
     this.tokenExpiry = null;
     this.updateInterval = null;
     this.listeners = [];
+    // Your permanent IP
+    this.myIp = '10.197.202.243';
   }
 
   generateToken() {
@@ -51,22 +53,17 @@ class QRService {
   }
   
   getCurrentQRUrl() {
-    const hostname = window.location.hostname;
-    const port = window.location.port || '3000';
     const token = this.getCurrentToken();
-    return `http://${hostname}:${port}/qonnexea?token=${token}`;
+    // Use your permanent IP
+    return `http://${this.myIp}:3000/qonnexea?token=${token}`;
   }
   
-  // Simplified validation - just returns true (no blocking)
   validateToken(token) {
-    // For now, always return valid - QR code just changes visually
-    // But we can still track if it's expired in the UI
     const savedToken = localStorage.getItem('qr_token');
     const savedExpiry = localStorage.getItem('qr_token_expiry');
     
     if (!savedToken) return { valid: true };
     
-    // Check if expired, but still allow access (just show warning)
     if (savedExpiry && new Date(savedExpiry) < new Date()) {
       return { valid: true, expired: true };
     }
