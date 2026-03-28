@@ -48,13 +48,9 @@ const io = new Server(server, {
   cors: {
     origin: [
       'http://localhost:3000',
-      'http://localhost:3001',
       'http://127.0.0.1:3000',
-      'http://127.0.0.1:3001',
-      'http://10.158.95.243:3000',
-      'http://10.158.95.243:3001',
-      'http://10.158.95.243',
-      'https://subjectional-galilea-unthawing.ngrok-free.app'
+      'http://10.197.202.243:3000',  // ← YOUR IP
+      'http://10.197.202.243:5000'   // ← YOUR IP
     ],
     credentials: true
   }
@@ -197,27 +193,16 @@ app.use(mongoSanitize());
 app.use(hpp());
 
 // 5. CORS configuré
-// ==================== CONFIGURATION CORS ====================
 const corsOptions = {
   origin: [
     'http://localhost:3000',
-    'http://localhost:3001',
     'http://127.0.0.1:3000',
-    'http://127.0.0.1:3001',
-    'http://10.30.245.243:3000',
-    'http://10.30.245.243:3001',
-    'http://10.91.44.243:3000',        // ← ADD YOUR IP HERE
-    'http://10.91.44.243:3001',        // ← ADD YOUR IP HERE
-    'http://10.158.95.243:3000',
-    'http://10.158.95.243:3001',
-    'http://10.24.11.243:3000',
-    'http://10.24.11.243:3001',
-    'http://192.168.1.100:3000',
-    'http://192.168.1.100:3001'
+    'http://10.197.202.243:3000',  // ← YOUR IP
+    'http://10.197.202.243:5000'   // ← YOUR IP
   ],
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept']
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
 };
 
 app.use(cors(corsOptions));

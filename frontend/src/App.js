@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 
 import Tablet from './pages/Tablet';
+import Qonnexea from './pages/Qonnexea';
 import QrScanResult from './pages/QrScanResult';
 import CreateTicket from './pages/CreateTicket';
 import QueuePage from './pages/QueuePage';
@@ -29,15 +30,21 @@ function App() {
   const [adminUser, setAdminUser] = useState(null);
   const [superAdminUser, setSuperAdminUser] = useState(null);
 
+<<<<<<< HEAD
   // Restore session on refresh
   useEffect(() => {
     console.log('🔍 Checking localStorage...');
+=======
+  // Session restoration
+  useEffect(() => {
+>>>>>>> 1efd7fa28e59b2c9a49b587bae2ad8f9fdf5d959
     const token = localStorage.getItem('token');
     const userStr = localStorage.getItem('user');
     
     if (token && userStr) {
       try {
         const user = JSON.parse(userStr);
+<<<<<<< HEAD
         console.log('👤 User found:', user);
         
         // Super Admin has priority
@@ -48,6 +55,14 @@ function App() {
         // Admin or counter_admin
         else if (user.role === 'admin' || user.role === 'counter_admin') {
           console.log('✅ Admin detected');
+=======
+        
+        if (user.is_vip || user.role === 'vip_client' || (user.role === 'client' && user.is_vip)) {
+          setVipUser(user);
+        } else if (user.role === 'employee') {
+          setEmployeeUser(user);
+        } else if (user.role === 'admin' || user.role === 'super_admin') {
+>>>>>>> 1efd7fa28e59b2c9a49b587bae2ad8f9fdf5d959
           setAdminUser(user);
         }
         // Employee
@@ -65,7 +80,11 @@ function App() {
           console.log('👤 Regular client');
         }
       } catch (e) {
+<<<<<<< HEAD
         console.error('❌ Error parsing user:', e);
+=======
+        console.error('Error parsing user:', e);
+>>>>>>> 1efd7fa28e59b2c9a49b587bae2ad8f9fdf5d959
       }
     }
   }, []);
@@ -84,19 +103,30 @@ function App() {
     <Router>
       <div className="App">
         <Routes>
+<<<<<<< HEAD
 
           {/* ===== PUBLIC PAGES ===== */}
+=======
+          {/* ===== PAGES PUBLIQUES ===== */}
+>>>>>>> 1efd7fa28e59b2c9a49b587bae2ad8f9fdf5d959
           <Route path="/" element={<Tablet />} />
           <Route path="/tablet" element={<Tablet />} />
           <Route path="/physical-ticket" element={<PhysicalTicketDisplay />} />
-          <Route path="/qonnexea" element={<QrScanResult />} />
+          <Route path="/qonnexea" element={<Qonnexea />} />
           <Route path="/create-ticket" element={<CreateTicket />} />
           <Route path="/faq" element={<FAQ />} />
           <Route path="/support" element={<SupportChat />} />
 
+<<<<<<< HEAD
           {/* ===== TICKET TRACKING ===== */}
           <Route path="/queue" element={<QueuePage />} />
           <Route path="/track-queue" element={<TrackQueue />} />
+=======
+          {/* ===== SUIVI DES TICKETS ===== */}
+          <Route path="/queue" element={<QueuePage />} />
+          <Route path="/track-queue" element={<TrackQueue />} />
+          <Route path="/track-queue/:ticketId" element={<TrackQueue />} />
+>>>>>>> 1efd7fa28e59b2c9a49b587bae2ad8f9fdf5d959
 
           {/* ===== SATISFACTION ===== */}
           <Route path="/satisfaction" element={<Satisfaction />} />
@@ -118,7 +148,12 @@ function App() {
             }
           />
 
+<<<<<<< HEAD
           {/* ===== VIP CLIENT ===== */}
+=======
+          {/* ===== VIP ===== */}
+          <Route path="/vip-login" element={<VipLogin />} />
+>>>>>>> 1efd7fa28e59b2c9a49b587bae2ad8f9fdf5d959
           <Route
             path="/vip"
             element={
@@ -133,7 +168,12 @@ function App() {
             }
           />
 
+<<<<<<< HEAD
           {/* ===== ADMIN (Counter Manager) ===== */}
+=======
+          {/* ===== ADMIN (Counter Admin) ===== */}
+          <Route path="/admin-login" element={<AdminLogin />} />
+>>>>>>> 1efd7fa28e59b2c9a49b587bae2ad8f9fdf5d959
           <Route
             path="/admin"
             element={
@@ -156,11 +196,31 @@ function App() {
             }
           />
 
+          {/* ===== COUNTER ADMIN DASHBOARD ===== */}
+          <Route
+            path="/counter-admin"
+            element={
+              adminUser ? (
+                <CounterAdminDashboard
+                  admin={adminUser}
+                  onLogout={() => {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    setAdminUser(null);
+                  }}
+                />
+              ) : (
+                <AdminLogin onLogin={(user) => setAdminUser(user)} />
+              )
+            }
+          />
+
           {/* ===== SUPER ADMIN ===== */}
           <Route path="/superadmin-login" element={<SuperAdminLogin />} />
           <Route
             path="/superadmin"
             element={
+<<<<<<< HEAD
               superAdminUser ? (
                 <SuperAdminDashboard
                   admin={superAdminUser}
@@ -171,9 +231,21 @@ function App() {
               ) : (
                 <SuperAdminLogin onLogin={(user) => setSuperAdminUser(user)} />
               )
+=======
+              <SuperAdminDashboard
+                admin={{ first_name: 'Super', last_name: 'Admin' }}
+                onLogout={() => {
+                  localStorage.removeItem('token');
+                  localStorage.removeItem('user');
+                  window.location.href = '/';
+                }}
+              />
+>>>>>>> 1efd7fa28e59b2c9a49b587bae2ad8f9fdf5d959
             }
           />
-
+          
+          {/* 404 Fallback */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
     </Router>

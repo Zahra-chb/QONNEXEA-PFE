@@ -1,12 +1,9 @@
 // frontend/src/services/api.js
-
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+import { API_URL } from '../config';
 
 const api = {
   getHeaders: (token = null) => {
-    const headers = {
-      'Content-Type': 'application/json',
-    };
+    const headers = { 'Content-Type': 'application/json' };
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
@@ -15,6 +12,9 @@ const api = {
 
   request: async (url, method, data = null, token = null) => {
     try {
+      const fullUrl = `${API_URL}/api${url}`;
+      console.log(`🔍 API Request: ${method} ${fullUrl}`);
+      
       const options = {
         method,
         headers: api.getHeaders(token),
@@ -24,7 +24,7 @@ const api = {
         options.body = JSON.stringify(data);
       }
       
-      const response = await fetch(`${API_BASE_URL}${url}`, options);
+      const response = await fetch(fullUrl, options);
       
       let responseData;
       const contentType = response.headers.get('content-type');
@@ -38,7 +38,8 @@ const api = {
         return {
           success: false,
           error: responseData.message || `HTTP ${response.status}`,
-          status: response.status
+          status: response.status,
+          data: responseData
         };
       }
       
@@ -58,37 +59,15 @@ const api = {
     }
   },
 
-  get: async (url, token) => {
-    return api.request(url, 'GET', null, token);
-  },
-
-  post: async (url, data, token) => {
-    return api.request(url, 'POST', data, token);
-  },
-
-  put: async (url, data, token) => {
-    return api.request(url, 'PUT', data, token);
-  },
-
-  delete: async (url, token) => {
-    return api.request(url, 'DELETE', null, token);
-  },
+  get: async (url, token) => api.request(url, 'GET', null, token),
+  post: async (url, data, token) => api.request(url, 'POST', data, token),
+  put: async (url, data, token) => api.request(url, 'PUT', data, token),
+  delete: async (url, token) => api.request(url, 'DELETE', null, token),
   
-  getAuth: async (url, token) => {
-    return api.request(url, 'GET', null, token);
-  },
-
-  postAuth: async (url, data, token) => {
-    return api.request(url, 'POST', data, token);
-  },
-
-  putAuth: async (url, data, token) => {
-    return api.request(url, 'PUT', data, token);
-  },
-
-  deleteAuth: async (url, token) => {
-    return api.request(url, 'DELETE', null, token);
-  },
+  getAuth: async (url, token) => api.request(url, 'GET', null, token),
+  postAuth: async (url, data, token) => api.request(url, 'POST', data, token),
+  putAuth: async (url, data, token) => api.request(url, 'PUT', data, token),
+  deleteAuth: async (url, token) => api.request(url, 'DELETE', null, token),
 };
 
 export default api;

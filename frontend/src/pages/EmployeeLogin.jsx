@@ -1,13 +1,11 @@
 // frontend/src/pages/EmployeeLogin.jsx
-
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import authService from '../services/authService';
 import './EmployeeLogin.css';
 
 const EmployeeLogin = ({ onLogin }) => {
-  const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('employee@bank.com');
+  const [password, setPassword] = useState('employee123');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -15,31 +13,37 @@ const EmployeeLogin = ({ onLogin }) => {
     e.preventDefault();
     setLoading(true);
     setError('');
-
+    
+    console.log('📤 Login attempt for:', email);
+    
     try {
-      const response = await fetch('http://localhost:5000/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
-      });
+      const response = await authService.login(email, password);
+      console.log('📥 Login response:', response);
       
-      const data = await response.json();
-      
-      if (data.success && data.token) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
+      if (response.success) {
+        console.log('✅ Login successful! User:', response.user);
         
         if (onLogin) {
-          onLogin(data.user);
+          onLogin(response.user);
         }
         
-        navigate('/employee');
+        // Redirect based on role
+        if (response.user.role === 'employee') {
+          window.location.href = '/employee';
+        } else if (response.user.role === 'admin' || response.user.role === 'super_admin') {
+          window.location.href = '/admin';
+        } else if (response.user.is_vip) {
+          window.location.href = '/vip';
+        } else {
+          window.location.href = '/';
+        }
       } else {
-        setError(data.error || 'Invalid email or password');
+        setError(response.error || 'Invalid email or password');
         setLoading(false);
       }
     } catch (err) {
-      setError('Connection error: ' + err.message);
+      console.error('❌ Login exception:', err);
+      setError('Cannot connect to server. Make sure backend is running.');
       setLoading(false);
     }
   };
@@ -50,7 +54,7 @@ const EmployeeLogin = ({ onLogin }) => {
         <div className="login-header">
           <h1>AGB</h1>
           <h2>QONNEXA</h2>
-          <p>Employee Portal</p>
+          <p>EMPLOYEE PORTAL</p>
         </div>
 
         <form onSubmit={handleSubmit}>
@@ -79,7 +83,7 @@ const EmployeeLogin = ({ onLogin }) => {
           {error && <div className="error-message">{error}</div>}
 
           <button type="submit" disabled={loading}>
-            {loading ? 'Logging in...' : 'Login'}
+            {loading ? 'LOGGING IN...' : 'LOGIN'}
           </button>
         </form>
 

@@ -1,8 +1,9 @@
-// src/pages/TrackQueue.jsx
+// frontend/src/pages/TrackQueue.jsx
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ticketService from '../services/ticketService';
+import agbLogo from '../assets/agb-logo.png';
 import './TrackQueue.css';
 
 const TrackQueue = () => {
@@ -80,6 +81,17 @@ const TrackQueue = () => {
 
   return (
     <div className="track-container">
+      {/* Navbar with Logo */}
+      <nav className="track-navbar">
+        <div className="nav-logo-section">
+          <img src={agbLogo} alt="AGB" className="nav-logo" />
+          <div className="nav-text">
+            <h1 className="nav-title">QONNEXA</h1>
+            <p className="nav-subtitle">Smart Queue Management System</p>
+          </div>
+        </div>
+      </nav>
+
       <div className="track-header">
         <h1>🔍 Track My Queue</h1>
         <p>Enter your ticket number to see your current position</p>
@@ -177,17 +189,13 @@ const TrackQueue = () => {
 
           <button 
             className="track-back-btn"
-            onClick={() => {
-              setTicket(null);
-              setTicketNumber('');
-            }}
+            onClick={() => handleTrackWithId(ticketNumber)}
+            style={{ marginTop: '20px', width: '100%' }}
           >
-            ← Track another ticket
+            🔄 Refresh Position
           </button>
         </div>
       )}
-
-      {/* ✅ SUPPRIME TOUT CE BLOC */}
     </div>
   );
 };

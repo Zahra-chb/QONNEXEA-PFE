@@ -1,3 +1,5 @@
+// backend/src/models/Appointment.js
+
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 
@@ -9,32 +11,27 @@ const Appointment = sequelize.define('Appointment', {
   },
   user_id: {
     type: DataTypes.UUID,
-    allowNull: false,
-    field: 'user_id'
+    allowNull: false
   },
   advisor_id: {
     type: DataTypes.UUID,
-    allowNull: true,
-    field: 'advisor_id'
+    allowNull: true
   },
   service_id: {
     type: DataTypes.UUID,
-    allowNull: false,
-    field: 'service_id'
+    allowNull: false
   },
   scheduled_time: {
     type: DataTypes.DATE,
-    allowNull: false,
-    field: 'scheduled_time'
+    allowNull: false
   },
   status: {
-    type: DataTypes.STRING(50),
+    type: DataTypes.ENUM('pending', 'confirmed', 'cancelled', 'completed'),
     defaultValue: 'pending'
   },
   confirmation_status: {
     type: DataTypes.ENUM('pending', 'confirmed', 'cancelled'),
-    defaultValue: 'pending',
-    field: 'confirmation_status'
+    defaultValue: 'pending'
   },
   notes: {
     type: DataTypes.TEXT,
@@ -42,24 +39,21 @@ const Appointment = sequelize.define('Appointment', {
   },
   confirmed_at: {
     type: DataTypes.DATE,
-    allowNull: true,
-    field: 'confirmed_at'
+    allowNull: true
   },
   cancelled_at: {
     type: DataTypes.DATE,
-    allowNull: true,
-    field: 'cancelled_at'
+    allowNull: true
   },
   cancellation_reason: {
     type: DataTypes.TEXT,
-    allowNull: true,
-    field: 'cancellation_reason'
+    allowNull: true
   }
 }, {
   tableName: 'appointments',
   timestamps: true,
-  createdAt: 'createdAt',   // ← précise le nom exact
-  updatedAt: 'updatedAt'     // ← précise le nom exact
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 });
 
 module.exports = Appointment;
