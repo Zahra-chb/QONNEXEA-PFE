@@ -2,7 +2,15 @@
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import authService from '../services/authService';
+
+// Helper for backend URL
+const getBackendUrl = () => {
+  const hostname = window.location.hostname;
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    return 'http://localhost:5000';
+  }
+  return `http://${hostname}:5000`;
+};
 
 const AdminLogin = ({ onLogin }) => {
   const navigate = useNavigate();
@@ -17,11 +25,10 @@ const AdminLogin = ({ onLogin }) => {
     setError('');
 
     try {
-      // For admin login, we use email field with username
+      // Build email from username
       const email = username.includes('@') ? username : `${username}@bank.com`;
       
-      // Utiliser fetch directement au lieu de authService.login
-      const response = await fetch('http://localhost:5000/api/auth/login', {
+      const response = await fetch(`${getBackendUrl()}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
@@ -32,14 +39,21 @@ const AdminLogin = ({ onLogin }) => {
       if (data.success) {
         const user = data.user;
         
-        // Check if user is admin
-        if (['admin', 'super_admin', 'counter_admin'].includes(user.role)) {
+        // Check if user is admin (NOT super_admin)
+        if (user.role === 'admin' || user.role === 'counter_admin') {
           
-          // ✅ SAUVEGARDE DANS LOCALSTORAGE
+          // Save to localStorage
           localStorage.setItem('token', data.token);
           localStorage.setItem('user', JSON.stringify(user));
           
+          // Call the onLogin callback
           onLogin(user);
+          
+          // ✅ REDIRECT TO /admin (NOT /superadmin)
+          navigate('/admin');
+          
+        } else if (user.role === 'super_admin') {
+          setError('This is a Super Admin account. Please use Super Admin login page.');
         } else {
           setError('This account does not have admin privileges');
         }
@@ -84,7 +98,7 @@ const AdminLogin = ({ onLogin }) => {
           }}>
             AGB
           </h1>
-          <p style={{ color: '#666', fontSize: '14px' }}>Administration des guichets</p>
+          <p style={{ color: '#666', fontSize: '14px' }}>Administration Portal</p>
         </div>
 
         <form onSubmit={handleSubmit}>
@@ -96,7 +110,7 @@ const AdminLogin = ({ onLogin }) => {
               fontSize: '14px',
               fontWeight: 'bold'
             }}>
-              Nom d'utilisateur
+              Username
             </label>
             <input
               type="text"
@@ -110,7 +124,7 @@ const AdminLogin = ({ onLogin }) => {
                 fontSize: '16px',
                 outline: 'none'
               }}
-              placeholder="Entrez votre nom d'utilisateur"
+              placeholder="Enter your username"
               required
             />
           </div>
@@ -123,7 +137,7 @@ const AdminLogin = ({ onLogin }) => {
               fontSize: '14px',
               fontWeight: 'bold'
             }}>
-              Mot de passe
+              Password
             </label>
             <input
               type="password"
@@ -137,7 +151,7 @@ const AdminLogin = ({ onLogin }) => {
                 fontSize: '16px',
                 outline: 'none'
               }}
-              placeholder="Entrez votre mot de passe"
+              placeholder="Enter your password"
               required
             />
           </div>
@@ -172,7 +186,7 @@ const AdminLogin = ({ onLogin }) => {
               opacity: loading ? 0.7 : 1
             }}
           >
-            {loading ? 'CONNEXION...' : 'SE CONNECTER'}
+            {loading ? 'LOGGING IN...' : 'LOGIN'}
           </button>
         </form>
 
@@ -184,8 +198,9 @@ const AdminLogin = ({ onLogin }) => {
           fontSize: '12px',
           color: '#666'
         }}>
-          <p style={{ fontWeight: 'bold', marginBottom: '8px' }}>Comptes de test :</p>
-          <div>admin@bank.com / admin123</div>
+          <p style={{ fontWeight: 'bold', marginBottom: '8px' }}>Test Accounts:</p>
+          <div>admin@bank.com / admin123 → Admin Dashboard</div>
+          <div style={{ marginTop: '5px' }}>super@bank.com / superadmin123 → Super Admin Login (different page)</div>
         </div>
       </div>
     </div>

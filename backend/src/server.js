@@ -16,7 +16,7 @@ require('dotenv').config();
 console.log('Server time:', new Date().toString());
 console.log('Server timezone offset:', new Date().getTimezoneOffset());
 
-const { User, Service, Ticket, Counter } = require('./models');
+const { User, Service, Ticket, Counter, Notification, Appointment, Advisor } = require('./models');
 
 // Import des routes
 const employeeRoutes = require('./routes/employeeRoutes');
@@ -1990,7 +1990,224 @@ app.get('/api/admin/counters/:id', async (req, res) => {
     res.status(500).json({ success: false, error: error.message });
   }
 });
+// ==================== ADMIN APPOINTMENT ROUTES ====================
 
+// GET /api/admin/appointments - Récupérer tous les rendez-vous (admin)
+app.get('/api/admin/appointments', async (req, res) => {
+  try {
+    const appointments = await Appointment.findAll({
+      include: [
+        { 
+          model: Service, 
+          as: 'service',
+          attributes: ['id', 'name', 'code']
+        },
+        {
+          model: User,
+          as: 'client',
+          attributes: ['id', 'first_name', 'last_name', 'email', 'phone']
+        },
+        {
+          model: Advisor,
+          as: 'advisor',
+          include: [{
+            model: User,
+            as: 'user',
+            attributes: ['id', 'first_name', 'last_name']
+          }]
+        }
+      ],
+      order: [['scheduled_time', 'ASC']]
+    });
+    
+    res.json({ 
+      success: true, 
+      appointments: appointments || [] 
+    });
+  } catch (error) {
+    console.error('❌ Error fetching admin appointments:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: error.message,
+      appointments: [] 
+    });
+  }
+});
+
+// PUT /api/admin/appointments/:id/confirm - Confirmer un rendez-vous
+app.put('/api/admin/appointments/:id/confirm', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { advisorId } = req.body;
+    
+    const appointment = await Appointment.findByPk(id);
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Rendez-vous non trouvé' });
+    }
+    
+    await appointment.update({
+      advisor_id: advisorId,
+      status: 'confirmed',
+      confirmation_status: 'confirmed',
+      confirmed_at: new Date()
+    });
+    
+    res.json({ success: true, message: 'Rendez-vous confirmé', appointment });
+  } catch (error) {
+    console.error('❌ Error confirming appointment:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// PUT /api/admin/appointments/:id/cancel - Annuler un rendez-vous
+app.put('/api/admin/appointments/:id/cancel', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+    
+    const appointment = await Appointment.findByPk(id);
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Rendez-vous non trouvé' });
+    }
+    
+    await appointment.update({
+      status: 'cancelled',
+      confirmation_status: 'cancelled',
+      cancelled_at: new Date(),
+      cancellation_reason: reason || 'Annulé par l\'admin'
+    });
+    
+    res.json({ success: true, message: 'Rendez-vous annulé', appointment });
+  } catch (error) {
+    console.error('❌ Error cancelling appointment:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// GET /api/vip/advisors - Récupérer la liste des conseillers
+app.get('/api/vip/advisors', async (req, res) => {
+  try {
+    const advisors = await Advisor.findAll({
+      where: { is_available: true },
+      include: [{
+        model: User,
+        as: 'user',
+        attributes: ['id', 'first_name', 'last_name', 'email']
+      }]
+    });
+    
+    res.json({ success: true, advisors: advisors || [] });
+  } catch (error) {
+    console.error('❌ Error fetching advisors:', error);
+    res.status(500).json({ success: false, error: error.message, advisors: [] });
+  }
+});
+
+// GET /api/vip/available-slots - Récupérer les créneaux disponibles
+app.get('/api/vip/available-slots', async (req, res) => {
+  try {
+    const { date, serviceId } = req.query;
+    
+    if (!date || !serviceId) {
+      return res.status(400).json({ success: false, error: 'Date and serviceId required' });
+    }
+    
+    const bookedAppointments = await Appointment.findAll({
+      where: {
+        scheduled_time: {
+          [Op.between]: [`${date} 00:00:00`, `${date} 23:59:59`]
+        },
+        service_id: serviceId,
+        status: { [Op.in]: ['pending', 'confirmed'] }
+      }
+    });
+    
+    const bookedSlots = bookedAppointments.map(apt => {
+      const time = new Date(apt.scheduled_time);
+      return `${time.getHours().toString().padStart(2,'0')}:${time.getMinutes().toString().padStart(2,'0')}`;
+    });
+    
+    res.json({ success: true, bookedSlots });
+  } catch (error) {
+    console.error('❌ Error loading slots:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+// ==================== ADMIN APPOINTMENT ROUTES ====================
+
+// GET /api/admin/appointments - Récupérer tous les rendez-vous (admin)
+app.get('/api/admin/appointments', async (req, res) => {
+  try {
+    const appointments = await Appointment.findAll({
+      include: [
+        { 
+          model: Service, 
+          as: 'service',
+          attributes: ['id', 'name', 'code']
+        },
+        {
+          model: User,
+          as: 'client',
+          attributes: ['id', 'first_name', 'last_name', 'email']
+        }
+      ],
+      order: [['scheduled_time', 'ASC']]
+    });
+    
+    res.json({ success: true, appointments });
+  } catch (error) {
+    console.error('❌ Error:', error);
+    res.json({ success: true, appointments: [] });
+  }
+});
+
+// PUT /api/admin/appointments/:id/confirm - Confirmer un rendez-vous
+app.put('/api/admin/appointments/:id/confirm', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { advisorId } = req.body;
+    
+    const appointment = await Appointment.findByPk(id);
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Rendez-vous non trouvé' });
+    }
+    
+    await appointment.update({
+      advisor_id: advisorId,
+      status: 'confirmed',
+      confirmation_status: 'confirmed',
+      confirmed_at: new Date()
+    });
+    
+    res.json({ success: true, message: 'Rendez-vous confirmé' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// PUT /api/admin/appointments/:id/cancel - Annuler un rendez-vous
+app.put('/api/admin/appointments/:id/cancel', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+    
+    const appointment = await Appointment.findByPk(id);
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Rendez-vous non trouvé' });
+    }
+    
+    await appointment.update({
+      status: 'cancelled',
+      confirmation_status: 'cancelled',
+      cancelled_at: new Date(),
+      cancellation_reason: reason || 'Annulé par l\'admin'
+    });
+    
+    res.json({ success: true, message: 'Rendez-vous annulé' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
 // ==================== 404 HANDLER ====================
 app.use('*', (req, res) => {
   res.status(404).json({ 

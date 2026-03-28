@@ -1,13 +1,13 @@
 // frontend/src/App.js
 
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 
 import Tablet from './pages/Tablet';
 import QrScanResult from './pages/QrScanResult';
 import CreateTicket from './pages/CreateTicket';
-import QueuePage from './pages/QueuePage';           // Pour tickets VIRTUELS
-import TrackQueue from './pages/TrackQueue';          // Pour tickets PHYSIQUES
+import QueuePage from './pages/QueuePage';
+import TrackQueue from './pages/TrackQueue';
 import Satisfaction from './pages/Satisfaction';
 import FAQ from './pages/FAQ';
 import SupportChat from './pages/SupportChat';
@@ -27,45 +27,65 @@ function App() {
   const [vipUser, setVipUser] = useState(null);
   const [employeeUser, setEmployeeUser] = useState(null);
   const [adminUser, setAdminUser] = useState(null);
+  const [superAdminUser, setSuperAdminUser] = useState(null);
 
-  // ✅ SESSION - Garder la connexion après rafraîchissement
+  // Restore session on refresh
   useEffect(() => {
-    console.log('🔍 Vérification localStorage...');
+    console.log('🔍 Checking localStorage...');
     const token = localStorage.getItem('token');
     const userStr = localStorage.getItem('user');
-    
-    console.log('📦 token:', token ? 'oui' : 'non');
-    console.log('📦 userStr:', userStr);
     
     if (token && userStr) {
       try {
         const user = JSON.parse(userStr);
-        console.log('👤 Utilisateur trouvé:', user);
+        console.log('👤 User found:', user);
         
-        if (user.is_vip || user.role === 'vip_client' || (user.role === 'client' && user.is_vip)) {
-          console.log('✅ VIP détecté, restauration...');
-          setVipUser(user);
-        } else if (user.role === 'employee') {
-          console.log('✅ Employé détecté, restauration...');
-          setEmployeeUser(user);
-        } else if (user.role === 'admin' || user.role === 'super_admin') {
-          console.log('✅ Admin détecté, restauration...');
+        // Super Admin has priority
+        if (user.role === 'super_admin') {
+          console.log('✅ Super Admin detected');
+          setSuperAdminUser(user);
+        }
+        // Admin or counter_admin
+        else if (user.role === 'admin' || user.role === 'counter_admin') {
+          console.log('✅ Admin detected');
           setAdminUser(user);
         }
+        // Employee
+        else if (user.role === 'employee') {
+          console.log('✅ Employee detected');
+          setEmployeeUser(user);
+        }
+        // VIP Client
+        else if (user.is_vip || user.role === 'vip_client' || (user.role === 'client' && user.is_vip === true)) {
+          console.log('✅ VIP Client detected');
+          setVipUser(user);
+        }
+        // Regular client - redirect to tablet
+        else {
+          console.log('👤 Regular client');
+        }
       } catch (e) {
-        console.error('❌ Erreur parsing:', e);
+        console.error('❌ Error parsing user:', e);
       }
-    } else {
-      console.log('🚫 Aucune session trouvée');
     }
   }, []);
+
+  // Handle logout for all roles
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setVipUser(null);
+    setEmployeeUser(null);
+    setAdminUser(null);
+    setSuperAdminUser(null);
+  };
 
   return (
     <Router>
       <div className="App">
         <Routes>
 
-          {/* ===== PAGES PUBLIQUES ===== */}
+          {/* ===== PUBLIC PAGES ===== */}
           <Route path="/" element={<Tablet />} />
           <Route path="/tablet" element={<Tablet />} />
           <Route path="/physical-ticket" element={<PhysicalTicketDisplay />} />
@@ -74,15 +94,15 @@ function App() {
           <Route path="/faq" element={<FAQ />} />
           <Route path="/support" element={<SupportChat />} />
 
-          {/* ===== SUIVI DES TICKETS ===== */}
-          <Route path="/queue" element={<QueuePage />} />           {/* VIRTUELS */}
-          <Route path="/track-queue" element={<TrackQueue />} />    {/* PHYSIQUES */}
+          {/* ===== TICKET TRACKING ===== */}
+          <Route path="/queue" element={<QueuePage />} />
+          <Route path="/track-queue" element={<TrackQueue />} />
 
           {/* ===== SATISFACTION ===== */}
           <Route path="/satisfaction" element={<Satisfaction />} />
           <Route path="/satisfaction/:ticketId" element={<Satisfaction />} />
 
-          {/* ===== EMPLOYÉ ===== */}
+          {/* ===== EMPLOYEE ===== */}
           <Route path="/employee-login" element={<EmployeeLogin />} />
           <Route
             path="/employee"
@@ -90,11 +110,7 @@ function App() {
               employeeUser ? (
                 <EmployeeDashboard
                   employee={employeeUser}
-                  onLogout={() => {
-                    localStorage.removeItem('token');
-                    localStorage.removeItem('user');
-                    setEmployeeUser(null);
-                  }}
+                  onLogout={handleLogout}
                 />
               ) : (
                 <EmployeeLogin onLogin={(emp) => setEmployeeUser(emp)} />
@@ -102,18 +118,14 @@ function App() {
             }
           />
 
-          {/* ===== VIP ===== */}
+          {/* ===== VIP CLIENT ===== */}
           <Route
             path="/vip"
             element={
               vipUser ? (
                 <VipDashboard
                   user={vipUser}
-                  onLogout={() => {
-                    localStorage.removeItem('token');
-                    localStorage.removeItem('user');
-                    setVipUser(null);
-                  }}
+                  onLogout={handleLogout}
                 />
               ) : (
                 <VipLogin onLogin={(user) => setVipUser(user)} />
@@ -121,21 +133,25 @@ function App() {
             }
           />
 
-          {/* ===== ADMIN ===== */}
+          {/* ===== ADMIN (Counter Manager) ===== */}
           <Route
             path="/admin"
             element={
               adminUser ? (
                 <CounterAdminDashboard
                   admin={adminUser}
-                  onLogout={() => {
-                    localStorage.removeItem('token');
-                    localStorage.removeItem('user');
-                    setAdminUser(null);
-                  }}
+                  onLogout={handleLogout}
                 />
+              ) : superAdminUser ? (
+                <Navigate to="/superadmin" replace />
               ) : (
-                <AdminLogin onLogin={(user) => setAdminUser(user)} />
+                <AdminLogin onLogin={(user) => {
+                  if (user.role === 'super_admin') {
+                    setSuperAdminUser(user);
+                  } else {
+                    setAdminUser(user);
+                  }
+                }} />
               )
             }
           />
@@ -145,14 +161,16 @@ function App() {
           <Route
             path="/superadmin"
             element={
-              <SuperAdminDashboard
-  admin={{ first_name: 'Super', last_name: 'Admin' }}
-  onLogout={() => {
-                  localStorage.removeItem('token');
-                  localStorage.removeItem('user');
-                  window.location.href = '/';
-                }}
-              />
+              superAdminUser ? (
+                <SuperAdminDashboard
+                  admin={superAdminUser}
+                  onLogout={handleLogout}
+                />
+              ) : adminUser ? (
+                <Navigate to="/admin" replace />
+              ) : (
+                <SuperAdminLogin onLogin={(user) => setSuperAdminUser(user)} />
+              )
             }
           />
 

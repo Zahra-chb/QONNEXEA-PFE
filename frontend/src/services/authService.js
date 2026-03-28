@@ -1,13 +1,18 @@
 // frontend/src/services/authService.js
 
-// CHANGE THIS LINE:
-const API_URL = 'http://loclhost:5000/api';
+// CHANGE THIS LINE - utilise localhost ou l'IP correcte
+const API_URL = 'http://localhost:5000/api';
+// ou pour une IP dynamique :
+// const API_URL = `http://${window.location.hostname}:5000/api`;
+
 const TOKEN_KEY = 'auth_token';
 const USER_KEY = 'user_data';
 
 const authService = {
   login: async (email, password) => {
     try {
+      console.log('📡 Login to:', `${API_URL}/auth/login`);
+      
       const response = await fetch(`${API_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -15,9 +20,9 @@ const authService = {
       });
       
       const data = await response.json();
+      console.log('📥 Login response:', data);
       
       if (data.success && data.token) {
-        // ✅ Make sure BOTH of these are set
         localStorage.setItem('token', data.token);
         localStorage.setItem('auth_token', data.token);
         localStorage.setItem('user', JSON.stringify(data.user));

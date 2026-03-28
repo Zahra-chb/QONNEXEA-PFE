@@ -38,4 +38,9 @@ router.post('/users/:id/reset-password', adminController.resetPassword);
 // ===== RAPPORTS =====
 router.post('/reports', adminController.generateReport);
 
+// ===== GESTION DES RENDEZ-VOUS VIP =====
+router.get('/appointments', adminController.getPendingAppointments);
+router.put('/appointments/:id/confirm', adminController.confirmAppointment);
+router.put('/appointments/:id/cancel', adminController.cancelAppointment);
+
 module.exports = router;
