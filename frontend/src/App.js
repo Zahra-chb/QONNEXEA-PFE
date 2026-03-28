@@ -1,9 +1,10 @@
 // frontend/src/App.js
 
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 
 import Tablet from './pages/Tablet';
+import Qonnexea from './pages/Qonnexea';
 import QrScanResult from './pages/QrScanResult';
 import CreateTicket from './pages/CreateTicket';
 import QueuePage from './pages/QueuePage';
@@ -58,7 +59,7 @@ function App() {
           <Route path="/" element={<Tablet />} />
           <Route path="/tablet" element={<Tablet />} />
           <Route path="/physical-ticket" element={<PhysicalTicketDisplay />} />
-          <Route path="/qonnexea" element={<QrScanResult />} />
+          <Route path="/qonnexea" element={<Qonnexea />} />
           <Route path="/create-ticket" element={<CreateTicket />} />
           <Route path="/faq" element={<FAQ />} />
           <Route path="/support" element={<SupportChat />} />
@@ -66,6 +67,7 @@ function App() {
           {/* ===== SUIVI DES TICKETS ===== */}
           <Route path="/queue" element={<QueuePage />} />
           <Route path="/track-queue" element={<TrackQueue />} />
+          <Route path="/track-queue/:ticketId" element={<TrackQueue />} />
 
           {/* ===== SATISFACTION ===== */}
           <Route path="/satisfaction" element={<Satisfaction />} />
@@ -92,7 +94,7 @@ function App() {
           />
 
           {/* ===== VIP ===== */}
-          <Route path="/vip-login" element={<VipLogin />} />  {/* ← ADD THIS LINE */}
+          <Route path="/vip-login" element={<VipLogin />} />
           <Route
             path="/vip"
             element={
@@ -112,7 +114,7 @@ function App() {
           />
 
           {/* ===== ADMIN (Counter Admin) ===== */}
-          <Route path="/admin-login" element={<AdminLogin />} />  {/* ← ADD THIS LINE */}
+          <Route path="/admin-login" element={<AdminLogin />} />
           <Route
             path="/admin"
             element={
@@ -165,6 +167,9 @@ function App() {
               />
             }
           />
+          
+          {/* 404 Fallback */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
     </Router>

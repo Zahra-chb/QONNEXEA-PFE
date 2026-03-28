@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ticketService from '../services/ticketService';
+import agbLogo from '../assets/agb-logo.png';
+import ticketOnlineImage from '../assets/ticketonline.png';
 import './CreateTicket.css';
 
 const CreateTicket = () => {
@@ -12,77 +14,65 @@ const CreateTicket = () => {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
 
-  // frontend/src/pages/CreateTicket.jsx
+  useEffect(() => {
+    const loadServices = async () => {
+      try {
+        setLoading(true);
+        const response = await ticketService.getServices();
+        
+        if (response.success && response.services && response.services.length > 0) {
+          setServices(response.services);
+          setError('');
+        } else {
+          setError('No services available');
+        }
+      } catch (err) {
+        console.error('Error in loadServices:', err);
+        setError('Cannot connect to backend.');
+      } finally {
+        setLoading(false);
+      }
+    };
 
-useEffect(() => {
-  const loadServices = async () => {
+    loadServices();
+  }, []);
+
+  const handleServiceClick = async (service) => {
+    if (creating) return;
+    
     try {
-      setLoading(true);
-      const response = await ticketService.getServices();
-      console.log('📥 CreateTicket received:', response);
-      console.log('📥 response.success:', response.success);
-      console.log('📥 response.services:', response.services);
-      console.log('📥 response.services length:', response.services?.length);
+      setCreating(true);
+      setError('');
       
-      if (response.success && response.services && response.services.length > 0) {
-        console.log('✅ Setting services:', response.services);
-        setServices(response.services);
-        setError('');
+      const response = await ticketService.createNormalTicket(
+        service.name,
+        'Mobile User',
+        'virtual'
+      );
+      
+      if (response.success && response.ticket) {
+        const ticketToSave = {
+          id: response.ticket.id,
+          number: response.ticket.number,
+          service: response.ticket.service,
+          service_code: service.name,
+          position_in_queue: response.ticket.position_in_queue || 1,
+          estimated_wait: response.ticket.estimated_wait,
+          code: service.name,
+          ticket_number: response.ticket.number
+        };
+        
+        localStorage.setItem('currentTicket', JSON.stringify(ticketToSave));
+        navigate('/queue', { state: { ticket: response.ticket } });
       } else {
-        console.log('❌ No services found');
-        setError('No services available');
+        setError(response.error || 'Error creating ticket');
       }
     } catch (err) {
-      console.error('❌ Error in loadServices:', err);
-      setError('Cannot connect to backend. Please make sure it is running.');
+      setError('Failed to create ticket. Please try again.');
     } finally {
-      setLoading(false);
+      setCreating(false);
     }
   };
-
-  loadServices();
-}, []);
-
-// In handleServiceClick function, add localStorage save:
-
-const handleServiceClick = async (service) => {
-  if (creating) return;
-  
-  try {
-    setCreating(true);
-    setError('');
-    
-    const response = await ticketService.createNormalTicket(
-      service.name,
-      'Mobile User',
-      'virtual'
-    );
-    
-    if (response.success && response.ticket) {
-      // ✅ SAVE TICKET TO LOCALSTORAGE
-      const ticketToSave = {
-        id: response.ticket.id,
-        number: response.ticket.number,
-        service: response.ticket.service,
-        service_code: service.name,
-        position_in_queue: response.ticket.position_in_queue || 1,
-        estimated_wait: response.ticket.estimated_wait,
-        code: service.name,
-        ticket_number: response.ticket.number
-      };
-      
-      localStorage.setItem('currentTicket', JSON.stringify(ticketToSave));
-      
-      navigate('/queue', { state: { ticket: response.ticket } });
-    } else {
-      setError(response.error || 'Error creating ticket');
-    }
-  } catch (err) {
-    setError('Failed to create ticket. Please try again.');
-  } finally {
-    setCreating(false);
-  }
-};
 
   const getServiceDisplay = (serviceCode) => {
     const serviceMap = {
@@ -106,74 +96,69 @@ const handleServiceClick = async (service) => {
   if (loading) {
     return (
       <div className="create-ticket-page">
-        <div className="create-ticket-header">
-          <span className="logo">AGB</span>
-          <span className="agency">Loading...</span>
-        </div>
-        <div className="create-ticket-content">
-          <div className="loading-spinner">Loading services...</div>
-        </div>
+        <div className="loading-spinner">Loading services...</div>
       </div>
     );
   }
 
   return (
     <div className="create-ticket-page">
-      <div className="create-ticket-header">
-        <span className="logo">AGB</span>
-        <span className="agency">Agency: Algiers Main</span>
-      </div>
-
-      <div className="create-ticket-content">
-        <h1 className="page-title">Choose Your Service</h1>
-
-        {error && (
-          <div className="error-message">
-            {error}
-            <button 
-              onClick={() => setError('')}
-              style={{
-                marginLeft: '10px',
-                background: 'none',
-                border: 'none',
-                color: '#D71920',
-                cursor: 'pointer',
-                fontWeight: 'bold'
-              }}
-            >
-              ✕
-            </button>
+      {/* Navbar */}
+      <nav className="create-ticket-navbar">
+        <div className="nav-logo-section">
+          <img src={agbLogo} alt="AGB" className="nav-logo" />
+          <div className="nav-text">
+            <h1 className="nav-title">QONNEXA</h1>
+            <p className="nav-subtitle">Smart Queue Management System</p>
           </div>
-        )}
+        </div>
+      </nav>
 
-        {services.length === 0 ? (
-          <div className="error-message">
-            No services available. Please check backend.
-          </div>
-        ) : (
-          <div className="services-grid">
-            {sortedServices().map((service) => {
-              const display = getServiceDisplay(service.name);
-              return (
-                <button
-                  key={service.id}
-                  onClick={() => handleServiceClick(service)}
-                  className="service-card"
-                  disabled={creating}
-                >
-                  <span className="service-icon">{display.icon}</span>
-                  <span className="service-name">{display.name}</span>
-                  <span className="service-time">{display.time}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+      {/* Main Content - Horizontal Split */}
+      <div className="create-ticket-main">
+        {/* Left Side - Services */}
+        <div className="services-container">
+          <h2 className="services-title">Choose Your Service</h2>
+          
+          {error && (
+            <div className="error-message">
+              {error}
+              <button onClick={() => setError('')}>✕</button>
+            </div>
+          )}
 
-        <div className="action-buttons">
-          <button onClick={() => navigate('/qonnexea')} className="cancel-link">
-            Cancel
-          </button>
+          {services.length === 0 ? (
+            <div className="error-message">No services available. Please check backend.</div>
+          ) : (
+            <div className="services-grid">
+              {sortedServices().map((service) => {
+                const display = getServiceDisplay(service.name);
+                return (
+                  <button
+                    key={service.id}
+                    onClick={() => handleServiceClick(service)}
+                    className="service-card"
+                    disabled={creating}
+                  >
+                    <span className="service-icon">{display.icon}</span>
+                    <span className="service-name">{display.name}</span>
+                    <span className="service-time">{display.time}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Right Side - Animated Image */}
+        <div className="illustration-container">
+          <div className="animated-image-wrapper">
+            <img 
+              src={ticketOnlineImage} 
+              alt="Online Ticket" 
+              className="animated-ticket-image"
+            />
+          </div>
         </div>
       </div>
     </div>

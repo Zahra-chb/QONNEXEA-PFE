@@ -355,3 +355,399 @@
     justify-content: center;
   }
 }
+/* Add to frontend/src/pages/TrackQueue.css */
+
+/* Navbar Styles */
+.track-navbar {
+  background: linear-gradient(135deg, #0b2b5c 0%, #1e3a8a 100%);
+  padding: 15px 40px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.nav-logo-section {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.nav-logo {
+  height: 55px;
+  width: auto;
+  background: white;
+  padding: 8px 20px;
+  border-radius: 12px;
+  object-fit: contain;
+  transition: transform 0.3s ease;
+}
+
+.nav-logo:hover {
+  transform: scale(1.02);
+}
+
+.nav-text {
+  text-align: left;
+}
+
+.nav-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: white;
+  margin: 0;
+  letter-spacing: 1px;
+}
+
+.nav-subtitle {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.8);
+  margin: 4px 0 0 0;
+  letter-spacing: 0.5px;
+}
+
+/* Adjust existing styles for the new navbar */
+.track-container {
+  min-height: 100vh;
+  background: #f5f7fa;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.track-header {
+  text-align: center;
+  margin-top: 40px;
+  margin-bottom: 40px;
+}
+
+.track-header h1 {
+  font-size: 36px;
+  color: #0b2b5c;
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.track-header p {
+  color: #666;
+  font-size: 16px;
+}
+
+.physical-note {
+  font-size: 14px;
+  color: #d71920;
+  margin-top: 10px;
+  font-weight: 500;
+}
+
+.track-form {
+  max-width: 450px;
+  margin: 0 auto 40px;
+  background: white;
+  padding: 30px;
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.track-form-group {
+  margin-bottom: 20px;
+}
+
+.track-form-group label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: #333;
+  font-size: 14px;
+}
+
+.track-input {
+  width: 100%;
+  padding: 15px;
+  border: 2px solid #e0e0e0;
+  border-radius: 10px;
+  font-size: 16px;
+  text-transform: uppercase;
+  transition: border-color 0.2s;
+}
+
+.track-input:focus {
+  outline: none;
+  border-color: #0b2b5c;
+}
+
+.track-btn {
+  width: 100%;
+  padding: 16px;
+  background: #0b2b5c;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.track-btn:hover:not(:disabled) {
+  background: #1e5aa8;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(11, 46, 89, 0.3);
+}
+
+.track-error {
+  background: #fee2e2;
+  color: #dc2626;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.track-result {
+  max-width: 550px;
+  margin: 0 auto 40px;
+  background: white;
+  border-radius: 20px;
+  padding: 30px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.track-ticket-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 2px solid #f0f0f0;
+}
+
+.track-ticket-header h2 {
+  color: #333;
+  font-size: 24px;
+}
+
+.track-status {
+  padding: 6px 14px;
+  border-radius: 30px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.track-status-waiting {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.track-status-called {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.track-status-serving {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.track-status-completed {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.track-status-missed {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.track-ticket-details {
+  margin-bottom: 25px;
+}
+
+.track-detail-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.track-detail-label {
+  color: #666;
+  font-weight: 500;
+}
+
+.track-detail-value {
+  font-weight: 600;
+  color: #333;
+}
+
+.track-position {
+  color: #0b2b5c;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.track-wait {
+  color: #10b981;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.track-progress {
+  margin: 25px 0;
+}
+
+.track-progress-bar {
+  height: 10px;
+  background: #e2e8f0;
+  border-radius: 5px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.track-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0b2b5c, #1e5aa8);
+  transition: width 0.3s ease;
+}
+
+.track-progress-text {
+  text-align: center;
+  color: #718096;
+  font-size: 14px;
+}
+
+.track-survey {
+  text-align: center;
+  padding: 20px;
+  background: #f0f9ff;
+  border-radius: 12px;
+  margin: 20px 0;
+}
+
+.track-survey p {
+  color: #0b2b5c;
+  margin-bottom: 15px;
+  font-size: 16px;
+}
+
+.track-survey-btn {
+  padding: 12px 25px;
+  background: #0b2b5c;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.track-survey-btn:hover {
+  background: #1e5aa8;
+  transform: translateY(-2px);
+}
+
+.track-back-btn {
+  width: 100%;
+  padding: 14px;
+  background: none;
+  border: 2px solid #d71920;
+  color: #d71920;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-top: 20px;
+  transition: all 0.3s;
+}
+
+.track-back-btn:hover {
+  background: #d71920;
+  color: white;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .track-navbar {
+    padding: 12px 25px;
+  }
+  
+  .nav-logo {
+    height: 45px;
+    padding: 6px 15px;
+  }
+  
+  .nav-title {
+    font-size: 20px;
+  }
+  
+  .nav-subtitle {
+    font-size: 9px;
+  }
+  
+  .track-header h1 {
+    font-size: 28px;
+  }
+  
+  .track-header p {
+    font-size: 14px;
+  }
+  
+  .track-form {
+    margin: 0 20px 40px;
+    padding: 25px;
+  }
+  
+  .track-result {
+    margin: 0 20px 40px;
+    padding: 25px;
+  }
+  
+  .track-ticket-header {
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
+  }
+  
+  .track-detail-row {
+    flex-direction: column;
+    gap: 5px;
+    text-align: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .track-navbar {
+    padding: 10px 20px;
+  }
+  
+  .nav-logo {
+    height: 38px;
+    padding: 5px 12px;
+  }
+  
+  .nav-title {
+    font-size: 18px;
+  }
+  
+  .nav-subtitle {
+    font-size: 8px;
+  }
+  
+  .track-header h1 {
+    font-size: 24px;
+  }
+  
+  .track-header p {
+    font-size: 12px;
+  }
+  
+  .track-form {
+    padding: 20px;
+    margin: 0 15px 30px;
+  }
+  
+  .track-result {
+    padding: 20px;
+    margin: 0 15px 30px;
+  }
+}

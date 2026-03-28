@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { API_URL, SOCKET_URL } from '../config'; // ← AND this line (duplicate!)
-import ticketService from '../services/ticketService';
+import { API_URL, SOCKET_URL } from '../config';
+import agbLogo from '../assets/agb-logo.png';
 import './EmployeeDashboard.css';
 
 const EmployeeDashboard = () => {
@@ -19,6 +19,9 @@ const EmployeeDashboard = () => {
   const [counter, setCounter] = useState(null);
   const [counterLoading, setCounterLoading] = useState(true);
   const [connected, setConnected] = useState(false);
+  const [servingTime, setServingTime] = useState(0);
+  const [totalServed, setTotalServed] = useState(0);
+  const [performanceStatus, setPerformanceStatus] = useState('Excellent');
 
   // Load employee from localStorage
   useEffect(() => {
@@ -41,20 +44,69 @@ const EmployeeDashboard = () => {
     }
   }, [navigate]);
 
+  // Timer for serving time
+  useEffect(() => {
+    let interval;
+    if (currentTicket && currentTicket.status === 'serving' && currentTicket.serving_started_at) {
+      const startTime = new Date(currentTicket.serving_started_at);
+      interval = setInterval(() => {
+        const now = new Date();
+        const diffSeconds = Math.floor((now - startTime) / 1000);
+        setServingTime(diffSeconds);
+      }, 1000);
+    } else {
+      setServingTime(0);
+    }
+    return () => clearInterval(interval);
+  }, [currentTicket]);
+
+  const formatServingTime = (seconds) => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
   const loadQueueStatus = useCallback(async () => {
     try {
-      const response = await ticketService.getQueueStatus();
-      if (response.success && response.data) {
-        setQueueCount(response.data.total_waiting || 0);
-        const tickets = (response.data.next_tickets || []).map((ticket, index) => ({
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_URL}/api/tickets/queue`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await response.json();
+      
+      if (data.success && data.data) {
+        setQueueCount(data.data.total_waiting || 0);
+        const tickets = (data.data.next_tickets || []).map((ticket, index) => ({
           id: ticket.id || `ticket-${index}`,
           number: ticket.number,
           service: ticket.service,
           is_vip: ticket.is_vip || false,
           ticket_type: ticket.ticket_type || 'virtual',
-          created_at: ticket.waiting_since || new Date().toISOString()
+          created_at: ticket.waiting_since || new Date().toISOString(),
+          status: ticket.status || 'waiting'
         }));
         setQueueList(tickets);
+        
+        // Calculate total served (completed tickets today)
+        const allTicketsResponse = await fetch(`${API_URL}/api/tickets?limit=100`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const allTicketsData = await allTicketsResponse.json();
+        if (allTicketsData.success) {
+          const today = new Date().toISOString().split('T')[0];
+          const completedToday = allTicketsData.tickets.filter(t => 
+            t.status === 'completed' && t.completed_at?.split('T')[0] === today
+          ).length;
+          setTotalServed(completedToday);
+          
+          // Calculate performance status
+          const completionRate = (completedToday / (allTicketsData.tickets.length || 1)) * 100;
+          if (completionRate > 80) setPerformanceStatus('Excellent');
+          else if (completionRate > 60) setPerformanceStatus('Good');
+          else if (completionRate > 40) setPerformanceStatus('Average');
+          else setPerformanceStatus('Needs Improvement');
+        }
       }
     } catch (error) {
       console.error('Error loading queue:', error);
@@ -66,24 +118,25 @@ const EmployeeDashboard = () => {
     
     setCounterLoading(true);
     try {
-      const countersResponse = await ticketService.getAllCounters();
-      if (countersResponse.success && countersResponse.counters) {
-        const employeeCounter = countersResponse.counters.find(
+      const response = await fetch(`${API_URL}/api/counters`);
+      const data = await response.json();
+      
+      if (data.success && data.counters) {
+        const employeeCounter = data.counters.find(
           c => c.employee_id === employee.id
         );
         
         if (employeeCounter) {
           setCounter(employeeCounter);
-          // Load current ticket if any
           if (employeeCounter.current_ticket_id) {
-            const ticketResponse = await ticketService.getTicket(employeeCounter.current_ticket_id);
-            if (ticketResponse.success && ticketResponse.ticket) {
-              setCurrentTicket(ticketResponse.ticket);
+            const ticketResponse = await fetch(`${API_URL}/api/tickets/${employeeCounter.current_ticket_id}`);
+            const ticketData = await ticketResponse.json();
+            if (ticketData.success && ticketData.ticket) {
+              setCurrentTicket(ticketData.ticket);
             }
           }
         } else {
-          // Fallback to counter 1 for testing
-          const defaultCounter = countersResponse.counters.find(c => c.number === 1);
+          const defaultCounter = data.counters.find(c => c.number === 1);
           if (defaultCounter) setCounter(defaultCounter);
         }
       }
@@ -101,29 +154,28 @@ const EmployeeDashboard = () => {
     }
   }, [employee, loadEmployeeCounter]);
 
-// WebSocket connection
-useEffect(() => {
-  // DELETE THIS LINE: const API_URL = 'http://10.197.202.243:5000';
-  const newSocket = io(SOCKET_URL, {
-    transports: ['websocket', 'polling'],
-    withCredentials: true
-  });
+  // WebSocket connection
+  useEffect(() => {
+    const newSocket = io(SOCKET_URL, {
+      transports: ['websocket', 'polling'],
+      withCredentials: true
+    });
 
-  newSocket.on('connect', () => {
-    setConnected(true);
-    loadQueueStatus();
-  });
+    newSocket.on('connect', () => {
+      setConnected(true);
+      loadQueueStatus();
+    });
 
-  newSocket.on('disconnect', () => {
-    setConnected(false);
-  });
+    newSocket.on('disconnect', () => {
+      setConnected(false);
+    });
 
-  newSocket.on('ticket-update', () => loadQueueStatus());
-  newSocket.on('ticket_called', () => loadQueueStatus());
+    newSocket.on('ticket-update', () => loadQueueStatus());
+    newSocket.on('ticket_called', () => loadQueueStatus());
 
-  return () => newSocket.disconnect();
-}, [loadQueueStatus]);
- 
+    return () => newSocket.disconnect();
+  }, [loadQueueStatus]);
+
   const handleCallNext = async () => {
     if (!counter) {
       setError('No counter assigned');
@@ -141,7 +193,7 @@ useEffect(() => {
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(`${API_URL}/api/employee/call-next`, {
-      method: 'POST',
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
@@ -165,151 +217,120 @@ useEffect(() => {
     }
   };
 
-const handleStartServing = async () => {
-  if (!currentTicket) {
-    setError('No ticket to serve');
-    return;
-  }
-  
-  setLoading(true);
-  setError('');
-  
-  try {
-    const token = localStorage.getItem('token');
-    console.log('Starting to serve ticket:', currentTicket.id);
-    
-    const response = await fetch(`${API_URL}/api/employee/start-serving`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ ticketId: currentTicket.id })
-    });
-    
-    const data = await response.json();
-    console.log('Start serving response:', data);
-    
-    if (data && data.success) {
-      setCurrentTicket(prev => ({ ...prev, status: 'serving' }));
-      await loadQueueStatus();
-    } else {
-      setError(data?.error || 'Failed to start serving');
+  const handleStartServing = async () => {
+    if (!currentTicket) {
+      setError('No ticket to serve');
+      return;
     }
-  } catch (err) {
-    console.error('Start serving error:', err);
-    setError('Error: ' + err.message);
-  } finally {
-    setLoading(false);
-  }
-};
+    
+    setLoading(true);
+    setError('');
+    
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_URL}/api/employee/start-serving`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ ticketId: currentTicket.id })
+      });
+      
+      const data = await response.json();
+      
+      if (data && data.success) {
+        setCurrentTicket(prev => ({ ...prev, status: 'serving', serving_started_at: new Date().toISOString() }));
+        await loadQueueStatus();
+      } else {
+        setError(data?.error || 'Failed to start serving');
+      }
+    } catch (err) {
+      console.error('Start serving error:', err);
+      setError('Error: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-const handleComplete = async () => {
-  if (!currentTicket) {
-    setError('No ticket to complete');
-    return;
-  }
-  
-  setLoading(true);
-  setError('');
-  
-  try {
-    const token = localStorage.getItem('token');
-    console.log('Completing ticket:', currentTicket.id);
-    
-    const response = await fetch(`${API_URL}/api/employee/complete`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ ticketId: currentTicket.id })
-    });
-    
-    const data = await response.json();
-    console.log('Complete response:', data);
-    
-    if (data && data.success) {
-      setCurrentTicket(null);
-      await loadQueueStatus();
-    } else {
-      setError(data?.error || 'Failed to complete ticket');
+  const handleComplete = async () => {
+    if (!currentTicket) {
+      setError('No ticket to complete');
+      return;
     }
-  } catch (err) {
-    console.error('Complete error:', err);
-    setError('Error: ' + err.message);
-  } finally {
-    setLoading(false);
-  }
-};
-  
+    
+    setLoading(true);
+    setError('');
+    
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_URL}/api/employee/complete`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ ticketId: currentTicket.id })
+      });
+      
+      const data = await response.json();
+      
+      if (data && data.success) {
+        setCurrentTicket(null);
+        setServingTime(0);
+        await loadQueueStatus();
+      } else {
+        setError(data?.error || 'Failed to complete ticket');
+      }
+    } catch (err) {
+      console.error('Complete error:', err);
+      setError('Error: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleMissedTicket = async () => {
-  if (!currentTicket) {
-    setError('No ticket to mark as missed');
-    return;
-  }
-  
-  setLoading(true);
-  setError('');
-  
-  try {
-    const token = localStorage.getItem('token');
-    // CHANGE THIS LINE:
-    const response = await fetch(`${API_URL}/api/tickets/${currentTicket.id}/cancel`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ reason: 'Client did not show' })
-    });
-    
-    const data = await response.json();
-    
-    if (data && data.success) {
-      setCurrentTicket(null);
-      await loadQueueStatus();
-    } else {
-      setError(data?.error || 'Failed to mark ticket as missed');
+    if (!currentTicket) {
+      setError('No ticket to mark as missed');
+      return;
     }
-  } catch (err) {
-    console.error('Missed error:', err);
-    setError('Error: ' + err.message);
-  } finally {
-    setLoading(false);
-  }
-};
+    
+    setLoading(true);
+    setError('');
+    
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_URL}/api/tickets/${currentTicket.id}/cancel`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ reason: 'Client did not show' })
+      });
+      
+      const data = await response.json();
+      
+      if (data && data.success) {
+        setCurrentTicket(null);
+        await loadQueueStatus();
+      } else {
+        setError(data?.error || 'Failed to mark ticket as missed');
+      }
+    } catch (err) {
+      console.error('Missed error:', err);
+      setError('Error: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('auth_token');
     localStorage.removeItem('user');
     navigate('/employee-login');
-  };
-
-  const getStatusColor = (status) => {
-    if (!status) return '#6c757d';
-    switch(status.toLowerCase()) {
-      case 'waiting': return '#ffc107';
-      case 'called': return '#17a2b8';
-      case 'serving': return '#28a745';
-      case 'completed': return '#6c757d';
-      default: return '#6c757d';
-    }
-  };
-
-  const formatWaitTime = (dateString) => {
-    if (!dateString) return 'Just now';
-    try {
-      const date = new Date(dateString);
-      const now = new Date();
-      const diffMinutes = Math.floor((now - date) / 60000);
-      if (diffMinutes < 1) return '< 1 min';
-      if (diffMinutes < 60) return `${diffMinutes} min`;
-      return `${Math.floor(diffMinutes / 60)}h ${diffMinutes % 60}m`;
-    } catch {
-      return 'Just now';
-    }
   };
 
   const getTicketTypeBadge = (type) => {
@@ -319,41 +340,55 @@ const handleComplete = async () => {
     return <span className="type-badge virtual">📱 VIRTUAL</span>;
   };
 
+  const formatWaitTime = (dateString) => {
+    if (!dateString) return 'Just now';
+    try {
+      const date = new Date(dateString);
+      const now = new Date();
+      const diffMs = now - date;
+      const diffMins = Math.floor(diffMs / 60000);
+      const diffHours = Math.floor(diffMins / 60);
+      const diffDays = Math.floor(diffHours / 24);
+      
+      if (diffDays > 0) return `${diffDays}d ${diffHours % 24}h`;
+      if (diffHours > 0) return `${diffHours}h ${diffMins % 60}m`;
+      if (diffMins > 0) return `${diffMins}m`;
+      return 'Just now';
+    } catch {
+      return 'Just now';
+    }
+  };
+
   if (!employee) {
     return <div>Loading...</div>;
   }
 
   return (
     <div className="employee-dashboard">
+      {/* Header with Logo */}
       <div className="dashboard-header">
         <div className="header-left">
           <div className="logo-container">
-            <h2 className="logo-qonnexa">QONNEXA</h2>
-            <span className="logo-tagline">SMART QUEUE MANAGEMENT SYSTEM</span>
+            <img src={agbLogo} alt="AGB" className="logo-agb-img" />
+            <div className="logo-qonnexa-container">
+              <h1 className="logo-qonnexa">QONNEXA</h1>
+              <p className="logo-tagline">SMART QUEUE MANAGEMENT SYSTEM</p>
+            </div>
           </div>
           <button onClick={handleLogout} className="logout-btn">← Logout</button>
-          <button onClick={loadQueueStatus} className="refresh-btn">🔄 Refresh Queue</button>
         </div>
         
         <div className="header-right">
           <div className="employee-info">
             <h1>Welcome, {employee.first_name} {employee.last_name}</h1>
-            <div className="counter-badge-container">
+            <div className="counter-info">
               <span className="counter-badge">
-                {counterLoading ? 'Loading counter...' : counter ? `Counter #${counter.number}` : 'No counter assigned'}
+                {counterLoading ? 'Loading...' : counter ? `Counter #${counter.number}` : 'No counter assigned'}
               </span>
-              {counter && (
-                <span className={`counter-status ${counter.status === 'active' ? 'active' : counter.status === 'busy' ? 'busy' : 'inactive'}`}>
-                  {counter.status?.toUpperCase()}
-                </span>
-              )}
+              <span className={`connection-status ${connected ? 'connected' : 'disconnected'}`}>
+                {connected ? '● LIVE' : '○ OFFLINE'}
+              </span>
             </div>
-          </div>
-          <div className="header-right-icons">
-            <div className={`connection-status ${connected ? 'connected' : 'disconnected'}`}>
-              {connected ? '● LIVE' : '○ OFFLINE'}
-            </div>
-            <div className="queue-badge">{queueCount} in queue</div>
           </div>
         </div>
       </div>
@@ -361,44 +396,47 @@ const handleComplete = async () => {
       {error && <div className="error-message">{error}</div>}
 
       <div className="dashboard-content">
+        {/* Left Column - Current Serving */}
         <div className="current-ticket-section">
-          <h2>Current Ticket</h2>
+          <h2>Current Serving</h2>
           {currentTicket ? (
             <div className="current-ticket-card">
-              <div className="ticket-header">
-                <span className="ticket-number">{currentTicket.number}</span>
-                <span className="ticket-service">{currentTicket.service || 'Service'}</span>
-              </div>
-              <div className="ticket-status" style={{ backgroundColor: getStatusColor(currentTicket.status) }}>
-                {(currentTicket.status || 'CALLED')?.toUpperCase()}
+              <div className="ticket-number-large">{currentTicket.number}</div>
+              <div className="serving-time">
+                <span className="serving-label">Serving Time</span>
+                <span className="serving-value">{formatServingTime(servingTime)}</span>
               </div>
               <div className="ticket-details">
-                <p><strong>Customer:</strong> {currentTicket.customer_name || 'Customer'}</p>
-                {currentTicket.is_vip && <p><strong>VIP Client</strong> ⭐</p>}
+                <div className="detail-row">
+                  <span className="detail-label">Service:</span>
+                  <span className="detail-value">{currentTicket.service || 'Service'}</span>
+                </div>
+                <div className="detail-row">
+                  <span className="detail-label">Status:</span>
+                  <span className={`status-badge status-${currentTicket.status}`}>
+                    {currentTicket.status?.toUpperCase() || 'WAITING'}
+                  </span>
+                </div>
+                {currentTicket.is_vip && (
+                  <div className="detail-row">
+                    <span className="detail-label">VIP:</span>
+                    <span className="vip-badge">⭐ VIP Client</span>
+                  </div>
+                )}
               </div>
               <div className="ticket-actions">
-                <button 
-                  className="btn-start" 
-                  onClick={handleStartServing} 
-                  disabled={loading}
-                >
-                  {loading ? 'Starting...' : '▶ Start Serving'}
-                </button>
-                
-                <button 
-                  className="btn-complete" 
-                  onClick={handleComplete} 
-                  disabled={loading}
-                >
-                  {loading ? 'Completing...' : '✓ Complete'}
-                </button>
-                
-                <button 
-                  className="btn-miss" 
-                  onClick={handleMissedTicket} 
-                  disabled={loading}
-                >
-                  {loading ? 'Processing...' : '⏰ Missed / No Show'}
+                {currentTicket.status === 'called' && (
+                  <button className="btn-start" onClick={handleStartServing} disabled={loading}>
+                    ▶ Start
+                  </button>
+                )}
+                {currentTicket.status === 'serving' && (
+                  <button className="btn-complete" onClick={handleComplete} disabled={loading}>
+                    ✓ Complete
+                  </button>
+                )}
+                <button className="btn-miss" onClick={handleMissedTicket} disabled={loading}>
+                  ⏰ Miss
                 </button>
               </div>
             </div>
@@ -416,8 +454,12 @@ const handleComplete = async () => {
           )}
         </div>
 
+        {/* Right Column - Queue List */}
         <div className="queue-list-section">
-          <h3>Queue List ({queueCount} waiting)</h3>
+          <div className="queue-header">
+            <h3>Queue List ({queueCount} waiting)</h3>
+            <button onClick={loadQueueStatus} className="refresh-btn">🔄 Refresh</button>
+          </div>
           {queueList.length > 0 ? (
             <div className="queue-table-container">
               <table className="queue-table">
@@ -434,7 +476,7 @@ const handleComplete = async () => {
                 <tbody>
                   {queueList.map((ticket, index) => (
                     <tr key={ticket.id || index} className={index === 0 ? 'next-ticket' : ''}>
-                      <td>{index + 1}</td>
+                      <td className="position-cell">{index + 1}</td>
                       <td className="ticket-cell">{ticket.number}</td>
                       <td><span className="service-badge">{ticket.service}</span></td>
                       <td>{getTicketTypeBadge(ticket.ticket_type)}</td>
@@ -448,6 +490,18 @@ const handleComplete = async () => {
           ) : (
             <p className="empty-queue">No tickets in queue</p>
           )}
+        </div>
+      </div>
+
+      {/* Bottom Stats Bar */}
+      <div className="stats-footer">
+        <div className="stat-item">
+          <span className="stat-label">Total Served Tokens</span>
+          <span className="stat-value">{totalServed}</span>
+        </div>
+        <div className="stat-item">
+          <span className="stat-label">Performance Status</span>
+          <span className={`stat-value performance-${performanceStatus.toLowerCase()}`}>{performanceStatus}</span>
         </div>
       </div>
     </div>

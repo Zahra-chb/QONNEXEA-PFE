@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import agbLogo from '../assets/agb-logo.png';
 import './FAQ.css';
 
 const FAQ = () => {
@@ -41,70 +42,93 @@ const FAQ = () => {
     setMobileMenuOpen(false);
   };
 
+  const toggleDarkMode = () => {
+    setDarkMode(!darkMode);
+    document.body.classList.toggle('dark-mode');
+  };
+
   const faqItems = [
     {
       id: 1,
-      question: "What documents be required for Gold credit card?",
-      answer: "For a Gold credit card, you typically need: valid ID (passport or national ID), proof of income (salary slips or tax returns), bank statements for the last 3 months, and a good credit history."
+      question: "Is my personal data safe when using QONNEXA?",
+      answer: "Yes. All personal information (such as ticket numbers and notifications) is processed securely and used only for queue management purposes. We do not share your data with third parties without your consent."
     },
     {
       id: 2,
-      question: "How Do apply Ina personal loan?",
-      answer: "You can apply for a personal loan by visiting any AGB branch, using our online banking platform, or through the QONNEXEA app. Required documents include ID, proof of income, and bank statements."
+      question: "Do I need to register to use the platform?",
+      answer: "No. You can access QONNEXA directly via the tablet in the bank or by scanning the QR code. Registration is not required for ticket creation or queue tracking."
     },
     {
       id: 3,
-      question: "How can it a check my account balance online?",
-      answer: "You can check your account balance through our online banking portal, mobile app, or by visiting any ATM. Simply log in to your account and your balance will be displayed on the dashboard."
+      question: "What documents are required for Gold credit card?",
+      answer: "For a Gold credit card, you typically need: valid ID (passport or national ID), proof of income (salary slips or tax returns), bank statements for the last 3 months, and a good credit history."
     },
     {
       id: 4,
+      question: "How do I apply for a personal loan?",
+      answer: "You can apply for a personal loan by visiting any AGB branch, using our online banking platform, or through the QONNEXA app. Required documents include ID, proof of income, and bank statements."
+    },
+    {
+      id: 5,
+      question: "How can I check my account balance online?",
+      answer: "You can check your account balance through our online banking portal, mobile app, or by visiting any ATM. Simply log in to your account and your balance will be displayed on the dashboard."
+    },
+    {
+      id: 6,
       question: "What is mobile deposit?",
       answer: "Mobile deposit allows you to deposit checks using your smartphone camera through our banking app. Simply endorse the check, take photos of both sides, and submit. The funds are typically available within 1-2 business days."
+    },
+    {
+      id: 7,
+      question: "Is my feedback important?",
+      answer: "Yes. After completing your procedure, you'll be invited to fill out a short satisfaction form. Your feedback helps us improve services and optimize queue management."
     }
   ];
 
   const toggleItem = (id) => {
-    setOpenItems({
-      ...openItems,
-      [id]: !openItems[id]
-    });
+    setOpenItems(prev => ({
+      ...prev,
+      [id]: !prev[id]
+    }));
   };
 
   const filteredFaq = faqItems.filter(item =>
     item.question.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  // Debug log
+  console.log('FAQ Page rendered with', faqItems.length, 'questions');
+
   return (
     <div className={`faq-page ${darkMode ? 'dark' : ''}`}>
       {/* Navbar */}
-      <nav className="queue-navbar">
+      <nav className="faq-navbar">
         <div className="nav-left">
-          <div className="brand-container">
-            <span className="nav-logo">AGB</span>
+          <img src={agbLogo} alt="AGB" className="nav-logo-img" />
+          <div className="brand-text">
             <span className="nav-brand">QONNEXA</span>
-            <span className="nav-slogan">Smart Queue Management System</span>
+            <span className="nav-slogan">Smart Queue Management Platform</span>
           </div>
         </div>
         
         <div className="nav-center">
           <span className="datetime">
-            {formatDate(currentDateTime)} {formatTime(currentDateTime)}
+            {formatDate(currentDateTime)} | {formatTime(currentDateTime)}
           </span>
         </div>
 
         <div className="nav-right">
-          <button className="nav-item" onClick={() => handleNavigation('/create-ticket')}>
+          <button className="nav-item" onClick={() => handleNavigation('/')}>
             <span className="nav-icon">🏠</span>
             <span className="nav-label">Home</span>
           </button>
 
-          <button className={`nav-item ${location.pathname === '/queue' ? 'active' : ''}`} onClick={() => handleNavigation('/queue')}>
+          <button className="nav-item" onClick={() => handleNavigation('/queue')}>
             <span className="nav-icon">📊</span>
             <span className="nav-label">Tracking Queue</span>
           </button>
 
-          <button className={`nav-item ${location.pathname === '/faq' ? 'active' : ''}`} onClick={() => handleNavigation('/faq')}>
+          <button className="nav-item active">
             <span className="nav-icon">❓</span>
             <span className="nav-label">FAQ</span>
           </button>
@@ -119,11 +143,10 @@ const FAQ = () => {
             <span className="nav-label">Satisfaction</span>
           </button>
 
-          <button className="dark-mode-btn" onClick={() => setDarkMode(!darkMode)}>
+          <button className="dark-mode-btn" onClick={toggleDarkMode}>
             {darkMode ? '☀️' : '🌙'}
           </button>
 
-          {/* Mobile Menu Button */}
           <button className="mobile-menu-btn" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
             ☰
           </button>
@@ -132,29 +155,14 @@ const FAQ = () => {
 
       {/* Mobile Menu */}
       <div className={`mobile-menu ${mobileMenuOpen ? 'open' : ''}`}>
-        <button className="mobile-nav-item" onClick={() => handleNavigation('/create-ticket')}>
-          <span className="mobile-nav-icon">🏠</span>
-          <span>Home</span>
-        </button>
-        <button className={`mobile-nav-item ${location.pathname === '/queue' ? 'active' : ''}`} onClick={() => handleNavigation('/queue')}>
-          <span className="mobile-nav-icon">📊</span>
-          <span>Tracking Queue</span>
-        </button>
-        <button className={`mobile-nav-item ${location.pathname === '/faq' ? 'active' : ''}`} onClick={() => handleNavigation('/faq')}>
-          <span className="mobile-nav-icon">❓</span>
-          <span>FAQ</span>
-        </button>
-        <button className="mobile-nav-item" onClick={() => handleNavigation('/support')}>
-          <span className="mobile-nav-icon">💬</span>
-          <span>Chatbot</span>
-        </button>
-        <button className="mobile-nav-item" onClick={() => handleNavigation('/satisfaction')}>
-          <span className="mobile-nav-icon">⭐</span>
-          <span>Satisfaction</span>
-        </button>
+        <button className="mobile-nav-item" onClick={() => handleNavigation('/')}>🏠 Home</button>
+        <button className="mobile-nav-item" onClick={() => handleNavigation('/queue')}>📊 Tracking Queue</button>
+        <button className="mobile-nav-item active">❓ FAQ</button>
+        <button className="mobile-nav-item" onClick={() => handleNavigation('/support')}>💬 Chatbot</button>
+        <button className="mobile-nav-item" onClick={() => handleNavigation('/satisfaction')}>⭐ Satisfaction</button>
       </div>
 
-      {/* FAQ Content */}
+      {/* FAQ Content - Different from Queue page */}
       <div className="faq-container">
         <div className="faq-header">
           <h1 className="faq-main-title">Frequently Asked Questions</h1>
