@@ -1,8 +1,14 @@
 // frontend/src/config.js
 
-// Make sure this is your BACKEND URL (port 5000)
-const BACKEND_URL = 'http://10.197.202.243:5000';
+const getBackendUrl = () => {
+  const hostname = window.location.hostname;
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    return 'http://localhost:5000';
+  }
+  return `http://${hostname}:5000`;
+};
+
+const BACKEND_URL = getBackendUrl();
 export const API_BASE_URL = BACKEND_URL;
-export const API_URL = 'http://10.197.202.243:5000';
-//export const API_URL = BACKEND_URL;
+export const API_URL = BACKEND_URL;
 export const SOCKET_URL = BACKEND_URL;
