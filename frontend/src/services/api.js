@@ -12,7 +12,15 @@ const api = {
 
   request: async (url, method, data = null, token = null) => {
     try {
-      const fullUrl = `${API_URL}/api${url}`;
+      // Ensure correct URL construction
+      let fullUrl;
+      if (url.startsWith('http')) {
+        fullUrl = url;
+      } else {
+        const cleanUrl = url.startsWith('/api') ? url : `/api${url}`;
+        fullUrl = `${API_URL}${cleanUrl}`;
+      }
+      
       console.log(`🔍 API Request: ${method} ${fullUrl}`);
       
       const options = {
@@ -37,7 +45,7 @@ const api = {
       if (!response.ok) {
         return {
           success: false,
-          error: responseData.message || `HTTP ${response.status}`,
+          error: responseData.message || responseData.error || `HTTP ${response.status}`,
           status: response.status,
           data: responseData
         };

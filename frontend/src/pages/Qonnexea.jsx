@@ -8,10 +8,12 @@ const Qonnexea = () => {
   const navigate = useNavigate();
 
   const handleCreateTicket = () => {
+    // Navigate to create ticket page
     navigate('/create-ticket');
   };
 
   const handleTrackQueue = () => {
+    // Navigate to track queue page
     navigate('/track-queue');
   };
 

@@ -6,8 +6,9 @@ class QRService {
     this.tokenExpiry = null;
     this.updateInterval = null;
     this.listeners = [];
-    // Your permanent IP
-    this.myIp = '10.197.202.243';
+    // ✅ USE YOUR ACTUAL IP ADDRESS
+    this.myIp = '10.191.13.243';  // ← CHANGED TO YOUR IP
+    this.port = '3000';
   }
 
   generateToken() {
@@ -54,8 +55,8 @@ class QRService {
   
   getCurrentQRUrl() {
     const token = this.getCurrentToken();
-    // Use your permanent IP
-    return `http://${this.myIp}:3000/qonnexea?token=${token}`;
+    // ✅ Now uses your correct IP
+    return `http://${this.myIp}:${this.port}/qonnexea?token=${token}`;
   }
   
   validateToken(token) {

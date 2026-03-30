@@ -1,9 +1,15 @@
 // frontend/src/services/authService.js
 
-// CHANGE THIS LINE - utilise localhost ou l'IP correcte
-const API_URL = 'http://localhost:5000/api';
-// ou pour une IP dynamique :
-// const API_URL = `http://${window.location.hostname}:5000/api`;
+// Get backend URL dynamically
+const getBackendUrl = () => {
+  const hostname = window.location.hostname;
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    return 'http://localhost:5000';
+  }
+  return `http://${hostname}:5000`;
+};
+
+const API_URL = `${getBackendUrl()}/api`;
 
 const TOKEN_KEY = 'auth_token';
 const USER_KEY = 'user_data';

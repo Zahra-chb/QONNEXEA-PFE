@@ -9,13 +9,10 @@ const ticketService = {
   // Get all services
   getServices: async () => {
     try {
-      console.log('🔍 Fetching services from:', `${API_URL}/api/services`);
       const response = await fetch(`${API_URL}/api/services`);
       const data = await response.json();
-      console.log('📥 Services API response:', data);
       return data;
     } catch (error) {
-      console.error('❌ Error fetching services:', error);
       return { success: false, error: error.message, services: [] };
     }
   },
@@ -38,11 +35,14 @@ const ticketService = {
   // Get queue status
   getQueueStatus: async (serviceCode = null) => {
     try {
-      const url = serviceCode ? `/api/tickets/queue?serviceCode=${serviceCode}` : '/api/tickets/queue';
-      const response = await fetch(`${API_URL}${url}`);
+      const url = serviceCode 
+        ? `${API_URL}/api/tickets/queue?serviceCode=${serviceCode}` 
+        : `${API_URL}/api/tickets/queue`;
+      const response = await fetch(url);
       const data = await response.json();
       return data;
     } catch (error) {
+      console.error('❌ Error fetching queue status:', error);
       return { success: false, error: error.message };
     }
   },
@@ -54,6 +54,7 @@ const ticketService = {
       const data = await response.json();
       return data;
     } catch (error) {
+      console.error('❌ Error fetching ticket:', error);
       return { success: false, error: error.message };
     }
   },
@@ -65,6 +66,7 @@ const ticketService = {
       const data = await response.json();
       return data;
     } catch (error) {
+      console.error('❌ Error fetching ticket position:', error);
       return { success: false, error: error.message };
     }
   },
@@ -76,6 +78,7 @@ const ticketService = {
       const data = await response.json();
       return data;
     } catch (error) {
+      console.error('❌ Error fetching counters:', error);
       return { success: false, error: error.message, counters: [] };
     }
   },
@@ -95,6 +98,7 @@ const ticketService = {
       const data = await response.json();
       return data;
     } catch (error) {
+      console.error('❌ Error cancelling ticket:', error);
       return { success: false, error: error.message };
     }
   },
@@ -102,11 +106,14 @@ const ticketService = {
   // Get queue statistics
   getQueueStats: async (serviceCode = null) => {
     try {
-      const url = serviceCode ? `/api/queue/stats?service_code=${serviceCode}` : '/api/queue/stats';
-      const response = await fetch(`${API_URL}${url}`);
+      const url = serviceCode 
+        ? `${API_URL}/api/queue/stats?service_code=${serviceCode}` 
+        : `${API_URL}/api/queue/stats`;
+      const response = await fetch(url);
       const data = await response.json();
       return data;
     } catch (error) {
+      console.error('❌ Error fetching queue stats:', error);
       return { success: false, error: error.message };
     }
   },
@@ -121,6 +128,7 @@ const ticketService = {
       const data = await response.json();
       return data;
     } catch (error) {
+      console.error('❌ Error fetching employee dashboard:', error);
       return { success: false, error: error.message };
     }
   }

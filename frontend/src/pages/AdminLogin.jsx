@@ -20,53 +20,68 @@ const AdminLogin = ({ onLogin }) => {
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
+  e.preventDefault();
+  setLoading(true);
+  setError('');
 
-    try {
-      // Build email from username
-      const email = username.includes('@') ? username : `${username}@bank.com`;
-      
-      const response = await fetch(`${getBackendUrl()}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
-      });
+  try {
+    // Build email from username
+    const email = username.includes('@') ? username : `${username}@bank.com`;
+    
+    // Get backend URL
+    const hostname = window.location.hostname;
+    const backendUrl = hostname === 'localhost' || hostname === '127.0.0.1' 
+      ? 'http://localhost:5000' 
+      : `http://${hostname}:5000`;
+    
+    const loginUrl = `${backendUrl}/api/auth/login`;
+    
+    // Debug logs
+    console.log('📍 Current hostname:', hostname);
+    console.log('🔧 Backend URL:', backendUrl);
+    console.log('📡 Login URL:', loginUrl);
+    console.log('📧 Email:', email);
+    
+    const response = await fetch(loginUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
 
-      const data = await response.json();
+    const data = await response.json();
+    console.log('📥 Login response:', data);
+    
+    if (data.success) {
+      const user = data.user;
       
-      if (data.success) {
-        const user = data.user;
+      // Check if user is admin (NOT super_admin)
+      if (user.role === 'admin' || user.role === 'counter_admin') {
         
-        // Check if user is admin (NOT super_admin)
-        if (user.role === 'admin' || user.role === 'counter_admin') {
-          
-          // Save to localStorage
-          localStorage.setItem('token', data.token);
-          localStorage.setItem('user', JSON.stringify(user));
-          
-          // Call the onLogin callback
-          onLogin(user);
-          
-          // ✅ REDIRECT TO /admin (NOT /superadmin)
-          navigate('/admin');
-          
-        } else if (user.role === 'super_admin') {
-          setError('This is a Super Admin account. Please use Super Admin login page.');
-        } else {
-          setError('This account does not have admin privileges');
-        }
+        // Save to localStorage
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(user));
+        
+        // Call the onLogin callback
+        if (onLogin) onLogin(user);
+        
+        // Redirect to /admin
+        navigate('/admin');
+        
+      } else if (user.role === 'super_admin') {
+        setError('This is a Super Admin account. Please use Super Admin login page.');
       } else {
-        setError(data.error || 'Invalid username or password');
+        setError('This account does not have admin privileges');
       }
-    } catch (err) {
-      console.error('❌ Login error:', err);
-      setError('Login failed. Please try again.');
-    } finally {
-      setLoading(false);
+    } else {
+      setError(data.error || 'Invalid username or password');
     }
-  };
+  } catch (err) {
+    console.error('❌ Login error:', err);
+    setError('Login failed. Please try again.');
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div style={{ 

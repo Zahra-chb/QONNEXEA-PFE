@@ -49,8 +49,9 @@ const io = new Server(server, {
     origin: [
       'http://localhost:3000',
       'http://127.0.0.1:3000',
-      'http://10.197.202.243:3000',  // ← YOUR IP
-      'http://10.197.202.243:5000'   // ← YOUR IP
+      /////////////////
+      'http://10.191.13.243:3000',  // ← YOUR IP
+      'http://10.191.13.243:5000'   // ← YOUR IP
     ],
     credentials: true
   }
@@ -197,8 +198,8 @@ const corsOptions = {
   origin: [
     'http://localhost:3000',
     'http://127.0.0.1:3000',
-    'http://10.197.202.243:3000',  // ← YOUR IP
-    'http://10.197.202.243:5000'   // ← YOUR IP
+    'http://10.191.13.243:3000',  // ← YOUR IP
+    'http://10.191.13.243:5000'   // ← YOUR IP
   ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -2469,7 +2470,8 @@ async function startServer() {
       console.log('🏦 BANK QUEUE SYSTEM - COMPLETE INTEGRATION');
       console.log('='.repeat(70));
       console.log(`✅ Local access: http://localhost:${PORT}`);
-      console.log(`✅ Network access: http://10.158.95.243:${PORT}`);
+      //////////////////////////////////////////
+      console.log(`✅ Network access: http://10.191.13.243:${PORT}`);
       console.log(`✅ WebSocket server ready`);
       console.log(`✅ Health check: http://localhost:${PORT}/health`);
       console.log('\n📋 TICKET MANAGEMENT:');

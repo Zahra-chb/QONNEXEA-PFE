@@ -1,4 +1,4 @@
-// frontend/src/pages/QueuePage.jsx
+// frontend/src/pages/QueuePage.jsx - NO AUDIO VERSION
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -9,7 +9,6 @@ import './QueuePage.css';
 const QueuePage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const audioRef = useRef(null);
   
   // State declarations
   const [darkMode, setDarkMode] = useState(false);
@@ -30,52 +29,43 @@ const QueuePage = () => {
   const [notifications, setNotifications] = useState([]);
   const [showSatisfactionPrompt, setShowSatisfactionPrompt] = useState(false);
   
-  // Create audio element for notifications
-  useEffect(() => {
-    const createBeepSound = () => {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (AudioContext) {
-        const audioCtx = new AudioContext();
-        const oscillator = audioCtx.createOscillator();
-        const gainNode = audioCtx.createGain();
-        
-        oscillator.connect(gainNode);
-        gainNode.connect(audioCtx.destination);
-        
-        oscillator.frequency.value = 800;
-        gainNode.gain.value = 0.5;
-        
-        oscillator.start();
-        gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.5);
-        oscillator.stop(audioCtx.currentTime + 0.5);
-      }
-    };
-    
-    audioRef.current = { play: createBeepSound };
-  }, []);
-  
-  // Function to trigger notification
+  // Function to trigger notification - NO AUDIO
   const triggerNotification = (message, type) => {
-    if (audioRef.current) {
-      audioRef.current.play();
-    }
+    // Visual notification only - no sound
+    console.log(`🔔 Notification: ${message}`);
     
+    // Vibrate only if supported and on mobile
     if (window.navigator && window.navigator.vibrate) {
-      if (type === 'urgent') {
-        window.navigator.vibrate([200, 100, 200]);
-      } else {
-        window.navigator.vibrate(200);
+      try {
+        if (type === 'urgent') {
+          window.navigator.vibrate([200, 100, 200]);
+        } else {
+          window.navigator.vibrate(200);
+        }
+      } catch (e) {
+        // Silent fail
       }
     }
     
+    // Show browser notification if permitted
     if (Notification.permission === 'granted') {
-      new Notification('QONNEXA Queue Update', {
-        body: message,
-        icon: '/logo192.png',
-        vibrate: type === 'urgent' ? [200, 100, 200] : 200
-      });
+      try {
+        new Notification('QONNEXA Queue Update', {
+          body: message,
+          icon: '/logo192.png'
+        });
+      } catch (e) {
+        // Silent fail
+      }
     } else if (Notification.permission !== 'denied') {
-      Notification.requestPermission();
+      // Request permission on user interaction
+      const requestPermission = () => {
+        Notification.requestPermission().catch(e => console.log('Permission request failed'));
+        document.removeEventListener('click', requestPermission);
+        document.removeEventListener('touchstart', requestPermission);
+      };
+      document.addEventListener('click', requestPermission);
+      document.addEventListener('touchstart', requestPermission);
     }
   };
   
@@ -159,33 +149,31 @@ const QueuePage = () => {
           if (ticketResponse.success && ticketResponse.ticket) {
             const ticket = ticketResponse.ticket;
             
-            // In QueuePage.jsx, update the completion handler
-if (ticket.status === 'completed') {
-  setShowSatisfactionPrompt(true);
-  triggerNotification('Your service is complete! Please share your feedback.', 'info');
-  localStorage.setItem('completedTicketId', ticket.id);
-  localStorage.setItem('completedTicketNumber', ticket.ticket_number);
-  localStorage.setItem('completedTicketService', ticket.service);
-  
-  // Save complete ticket info for satisfaction page
-  const completedTicket = {
-    id: ticket.id,
-    number: ticket.ticket_number,
-    service: ticket.service,
-    position: 0,
-    status: 'completed'
-  };
-  localStorage.setItem('completedTicketData', JSON.stringify(completedTicket));
-  
-  setTimeout(() => {
-    navigate('/satisfaction', { 
-      state: { 
-        ticket: completedTicket
-      }
-    });
-  }, 3000);
-  return;
-}
+            if (ticket.status === 'completed') {
+              setShowSatisfactionPrompt(true);
+              triggerNotification('Your service is complete! Please share your feedback.', 'info');
+              localStorage.setItem('completedTicketId', ticket.id);
+              localStorage.setItem('completedTicketNumber', ticket.ticket_number);
+              localStorage.setItem('completedTicketService', ticket.service);
+              
+              const completedTicket = {
+                id: ticket.id,
+                number: ticket.ticket_number,
+                service: ticket.service,
+                position: 0,
+                status: 'completed'
+              };
+              localStorage.setItem('completedTicketData', JSON.stringify(completedTicket));
+              
+              setTimeout(() => {
+                navigate('/satisfaction', { 
+                  state: { 
+                    ticket: completedTicket
+                  }
+                });
+              }, 3000);
+              return;
+            }
             
             if (ticket.counter && (ticket.status === 'called' || ticket.status === 'serving')) {
               setQueueData(prev => ({ ...prev, counter: ticket.counter, status: ticket.status }));
