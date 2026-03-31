@@ -1,4 +1,5 @@
-// controllers/counterController.js
+// backend/src/controllers/counterController.js
+
 const { Counter, User, Ticket, Service } = require('../models');
 const { Op } = require('sequelize');
 
@@ -85,7 +86,6 @@ const counterController = {
     try {
       const { number, name, services, location, is_active } = req.body;
 
-      // Check if counter number exists
       const existingCounter = await Counter.findOne({ where: { number } });
       if (existingCounter) {
         return res.status(400).json({
@@ -130,7 +130,6 @@ const counterController = {
         });
       }
 
-      // Don't allow updating number if it would cause duplicate
       if (updates.number && updates.number !== counter.number) {
         const existingCounter = await Counter.findOne({ 
           where: { number: updates.number } 
@@ -171,7 +170,6 @@ const counterController = {
         });
       }
 
-      // Check if counter has active ticket
       if (counter.current_ticket_id) {
         return res.status(400).json({
           success: false,
@@ -179,7 +177,6 @@ const counterController = {
         });
       }
 
-      // Soft delete (deactivate)
       await counter.update({ is_active: false, status: 'closed' });
 
       res.json({
@@ -219,6 +216,18 @@ const counterController = {
         employee_id: employeeId,
         status: 'active'
       });
+
+      // ✅ WebSocket - Émettre l'assignation d'employé
+      if (global.io) {
+        global.io.emit('counter_update', { 
+          counterId: counter.id, 
+          counterNumber: counter.number,
+          employee: `${employee.first_name} ${employee.last_name}`,
+          status: counter.status
+        });
+        global.io.emit('stats_update', { type: 'counter', action: 'assign_employee' });
+        console.log('📢 WebSocket: counter_update (assign) emitted');
+      }
 
       res.json({
         success: true,
@@ -293,7 +302,6 @@ const counterController = {
         });
       }
 
-      // Can't set to active without an employee
       if (status === 'active' && !counter.employee_id) {
         return res.status(400).json({
           success: false,
@@ -302,6 +310,18 @@ const counterController = {
       }
 
       await counter.update({ status });
+
+      // ✅ WebSocket - Émettre le changement de statut du guichet
+      if (global.io) {
+        global.io.emit('counter_update', { 
+          counterId: counter.id, 
+          counterNumber: counter.number,
+          status: counter.status,
+          oldStatus: counter.previous('status')
+        });
+        global.io.emit('stats_update', { type: 'counter', action: 'status_change' });
+        console.log(`📢 WebSocket: counter_update (status) emitted - Counter ${counter.number} now ${counter.status}`);
+      }
 
       res.json({
         success: true,
@@ -328,11 +348,10 @@ const counterController = {
         });
       }
 
-      // Today's date range
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + normal);
+      tomorrow.setDate(tomorrow.getDate() + 1);
 
       const [
         totalTickets,
@@ -340,10 +359,7 @@ const counterController = {
         avgServiceTime,
         efficiency
       ] = await Promise.all([
-        // Total tickets served
         Ticket.count({ where: { counter_id: id } }),
-
-        // Tickets served today
         Ticket.count({ 
           where: { 
             counter_id: id,
@@ -351,8 +367,6 @@ const counterController = {
             completed_at: { [Op.between]: [today, tomorrow] }
           }
         }),
-
-        // Average service time
         Ticket.findOne({
           where: { 
             counter_id: id,
@@ -361,8 +375,6 @@ const counterController = {
           },
           attributes: [[sequelize.fn('AVG', sequelize.col('actual_service_time')), 'avg_time']]
         }),
-
-        // Calculate efficiency
         counter.getStatistics ? await counter.getStatistics() : { score: 50 }
       ]);
 
@@ -373,7 +385,7 @@ const counterController = {
           counter_number: counter.number,
           total_tickets_served: totalTickets,
           tickets_served_today: todayTickets,
-          average_service_time: avgServiceTime?.dataValues?.avg_time?.toFixed(normal) || '0',
+          average_service_time: avgServiceTime?.dataValues?.avg_time?.toFixed(1) || '0',
           current_status: counter.status,
           employee: counter.employee_id ? 'Assigned' : 'Unassigned',
           services_count: counter.services?.length || 0,

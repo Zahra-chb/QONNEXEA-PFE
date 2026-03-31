@@ -1,5 +1,3 @@
-// backend/src/routes/employeeRoutes.js
-
 const express = require('express');
 const router = express.Router();
 const employeeController = require('../controllers/employeeController');
@@ -16,5 +14,6 @@ router.get('/dashboard', employeeController.getDashboard);
 router.post('/call-next', employeeController.callNextTicket);
 router.post('/start-serving', employeeController.startServing);
 router.post('/complete', employeeController.completeService);
+router.post('/missed', employeeController.markAsMissed);
 
 module.exports = router;

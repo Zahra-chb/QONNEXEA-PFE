@@ -1,3 +1,5 @@
+// backend/src/controllers/ticketController.js
+
 const queueService = require('../services/queueservice');
 
 const ticketController = {
@@ -21,6 +23,13 @@ const ticketController = {
 
             if (!result.success) {
                 return res.status(400).json(result);
+            }
+
+            // ✅ WebSocket - Émettre l'événement de création de ticket
+            if (global.io) {
+                global.io.emit('ticket_created', result.ticket);
+                global.io.emit('stats_update', { type: 'ticket', action: 'create' });
+                console.log('📢 WebSocket: ticket_created emitted');
             }
 
             res.json({
@@ -58,6 +67,13 @@ const ticketController = {
                 });
             }
 
+            // ✅ WebSocket - Émettre l'événement d'appel de ticket
+            if (global.io) {
+                global.io.emit('ticket_called', ticket);
+                global.io.emit('stats_update', { type: 'ticket', action: 'called' });
+                console.log('📢 WebSocket: ticket_called emitted');
+            }
+
             res.json({
                 success: true,
                 data: ticket
@@ -76,6 +92,13 @@ const ticketController = {
         try {
             const { ticketId } = req.body;
             await queueService.serveTicket(ticketId);
+            
+            // ✅ WebSocket - Émettre l'événement de service en cours
+            if (global.io) {
+                global.io.emit('ticket_update', { ticketId, status: 'serving' });
+                console.log('📢 WebSocket: ticket_serving emitted');
+            }
+            
             res.json({ success: true });
         } catch (error) {
             res.status(500).json({ 
@@ -90,6 +113,17 @@ const ticketController = {
         try {
             const { ticketId } = req.body;
             await queueService.completeTicket(ticketId);
+            
+            // ✅ WebSocket - Émettre l'événement de complétion
+            if (global.io) {
+                global.io.emit('ticket_completed', { ticketId, status: 'completed' });
+                global.io.emit('stats_update', { type: 'ticket', action: 'complete' });
+                global.io.emit('daily_report_update', { 
+                    date: new Date().toISOString().split('T')[0] 
+                });
+                console.log('📢 WebSocket: ticket_completed emitted');
+            }
+            
             res.json({ success: true });
         } catch (error) {
             res.status(500).json({ 

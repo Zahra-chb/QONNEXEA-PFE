@@ -10,40 +10,48 @@ const SuperAdminLogin = ({ onLogin }) => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
+ const handleSubmit = async (e) => {
+  e.preventDefault();
+  
+  // ✅ LOG CLAIR
+  console.log('🔐 EMAIL:', email);
+  console.log('🔐 PASSWORD:', password);
+  console.log('🔐 PASSWORD LENGTH:', password.length);
+  
+  setLoading(true);
+  setError('');
 
-    try {
-      const response = await fetch('http://localhost:5000/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
-      });
+  try {
+    const response = await fetch('http://localhost:5000/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    
+    const data = await response.json();
+    console.log('📥 Response:', data);
+    
+    if (data.success && data.token) {
+      console.log('✅ User role:', data.user.role);
+      localStorage.setItem('auth_token', data.token);
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(data.user));
       
-      const data = await response.json();
-      
-      if (data.success && data.token) {
-        // Sauvegarde du token
-        localStorage.setItem('auth_token', data.token);
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
-        
-        if (onLogin) {
-          onLogin(data.user);
-        }
-        
-        navigate('/superadmin');
-      } else {
-        setError(data.error || 'Invalid email or password');
+      if (onLogin) {
+        onLogin(data.user);
       }
-    } catch (err) {
-      setError('Login failed. Please try again.');
-    } finally {
-      setLoading(false);
+      
+      navigate('/superadmin');
+    } else {
+      setError(data.error || 'Invalid email or password');
     }
-  };
+  } catch (err) {
+    console.error('❌ Login error:', err);
+    setError('Login failed. Please try again.');
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div style={{

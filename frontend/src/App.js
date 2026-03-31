@@ -122,7 +122,7 @@ function App() {
             }
           />
 
-          {/* ===== ADMIN (Counter Manager) ===== */}
+          {/* ===== ADMIN (Counter Manager) - SEPARATE ===== */}
           <Route path="/admin-login" element={<AdminLogin />} />
           <Route
             path="/admin"
@@ -130,38 +130,19 @@ function App() {
               adminUser ? (
                 <CounterAdminDashboard
                   admin={adminUser}
-                  onLogout={handleLogout}
+                  onLogout={() => {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    setAdminUser(null);
+                  }}
                 />
-              ) : superAdminUser ? (
-                <Navigate to="/superadmin" replace />
               ) : (
-                <AdminLogin onLogin={(user) => {
-                  if (user.role === 'super_admin') {
-                    setSuperAdminUser(user);
-                  } else {
-                    setAdminUser(user);
-                  }
-                }} />
+                <Navigate to="/admin-login" replace />
               )
             }
           />
 
-          {/* ===== COUNTER ADMIN DASHBOARD (alias) ===== */}
-          <Route
-            path="/counter-admin"
-            element={
-              adminUser ? (
-                <CounterAdminDashboard
-                  admin={adminUser}
-                  onLogout={handleLogout}
-                />
-              ) : (
-                <AdminLogin onLogin={(user) => setAdminUser(user)} />
-              )
-            }
-          />
-
-          {/* ===== SUPER ADMIN ===== */}
+          {/* ===== SUPER ADMIN - SEPARATE ===== */}
           <Route path="/superadmin-login" element={<SuperAdminLogin />} />
           <Route
             path="/superadmin"
@@ -169,12 +150,14 @@ function App() {
               superAdminUser ? (
                 <SuperAdminDashboard
                   admin={superAdminUser}
-                  onLogout={handleLogout}
+                  onLogout={() => {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    setSuperAdminUser(null);
+                  }}
                 />
-              ) : adminUser ? (
-                <Navigate to="/admin" replace />
               ) : (
-                <SuperAdminLogin onLogin={(user) => setSuperAdminUser(user)} />
+                <Navigate to="/superadmin-login" replace />
               )
             }
           />

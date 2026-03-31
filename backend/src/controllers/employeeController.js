@@ -1,5 +1,3 @@
-// backend/src/controllers/employeeController.js
-
 const { Ticket, Counter, Service, User } = require('../models');
 const { Op } = require('sequelize');
 
@@ -9,16 +7,13 @@ const employeeController = {
     try {
       const employeeId = req.user.id;
       
-      // Find employee's counter
       const counter = await Counter.findOne({ where: { employee_id: employeeId } });
       
-      // Today's date range
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const tomorrow = new Date(today);
       tomorrow.setDate(tomorrow.getDate() + 1);
       
-      // Get statistics
       const servedToday = await Ticket.count({
         where: {
           counter_id: counter?.id,
@@ -31,7 +26,6 @@ const employeeController = {
         where: { status: 'waiting' }
       });
       
-      // Current ticket
       let currentTicket = null;
       if (counter?.current_ticket_id) {
         currentTicket = await Ticket.findByPk(counter.current_ticket_id, {
@@ -86,7 +80,6 @@ const employeeController = {
         });
       }
 
-      // Find next ticket (VIP first)
       let nextTicket = await Ticket.findOne({
         where: { status: 'waiting', priority: 'vip' },
         include: [{ model: Service, as: 'ticketService' }],
@@ -108,20 +101,17 @@ const employeeController = {
         });
       }
 
-      // Update ticket
       await nextTicket.update({
         status: 'called',
         counter_id: counterId,
         called_at: new Date()
       });
 
-      // Update counter
       await Counter.update(
         { current_ticket_id: nextTicket.id, status: 'busy' },
         { where: { id: counterId } }
       );
 
-      // Emit WebSocket event
       if (global.io) {
         global.io.emit('ticket_called', {
           ticket_number: nextTicket.ticket_number,
@@ -129,6 +119,7 @@ const employeeController = {
           service: nextTicket.ticketService?.name,
           called_at: new Date()
         });
+        global.io.emit('stats_update', { type: 'ticket', action: 'called' });
       }
 
       res.json({
@@ -179,7 +170,6 @@ const employeeController = {
         });
       }
 
-      // Check if ticket is already being served
       if (ticket.status === 'serving') {
         return res.status(400).json({
           success: false,
@@ -187,7 +177,6 @@ const employeeController = {
         });
       }
 
-      // Ticket must be called first
       if (ticket.status !== 'called') {
         return res.status(400).json({
           success: false,
@@ -195,7 +184,6 @@ const employeeController = {
         });
       }
 
-      // Update ticket status
       await ticket.update({
         status: 'serving',
         serving_started_at: new Date()
@@ -203,7 +191,6 @@ const employeeController = {
 
       console.log('✅ Ticket status updated to serving');
 
-      // Emit WebSocket event
       if (global.io) {
         global.io.emit('ticket_update', {
           ticket_number: ticket.ticket_number,
@@ -257,7 +244,6 @@ const employeeController = {
         });
       }
 
-      // Check if ticket is being served
       if (ticket.status !== 'serving') {
         return res.status(400).json({
           success: false,
@@ -265,11 +251,9 @@ const employeeController = {
         });
       }
 
-      // Calculate service time
       const startTime = ticket.serving_started_at || ticket.called_at;
       const actualServiceTime = Math.floor((new Date() - new Date(startTime)) / 60000);
 
-      // Update ticket
       await ticket.update({
         status: 'completed',
         completed_at: new Date(),
@@ -278,7 +262,6 @@ const employeeController = {
 
       console.log('✅ Ticket completed, service time:', actualServiceTime, 'min');
 
-      // Release counter
       if (ticket.counter_id) {
         await Counter.update(
           { current_ticket_id: null, status: 'active' },
@@ -287,13 +270,17 @@ const employeeController = {
         console.log('✅ Counter released');
       }
 
-      // Emit WebSocket event
       if (global.io) {
-        global.io.emit('ticket_update', {
+        global.io.emit('ticket_completed', {
           ticket_number: ticket.ticket_number,
           status: 'completed',
           completed_at: new Date()
         });
+        global.io.emit('stats_update', { type: 'ticket', action: 'complete' });
+        global.io.emit('daily_report_update', {
+          date: new Date().toISOString().split('T')[0]
+        });
+        console.log('📢 WebSocket: ticket_completed emitted');
       }
 
       res.json({
@@ -310,6 +297,89 @@ const employeeController = {
 
     } catch (error) {
       console.error('❌ Complete service error:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message
+      });
+    }
+  },
+
+  // Mark ticket as missed
+  async markAsMissed(req, res) {
+    try {
+      const { ticketId, reason } = req.body;
+      const employeeId = req.user.id;
+
+      console.log('⏰ Marking ticket as missed:', ticketId);
+
+      if (!ticketId) {
+        return res.status(400).json({
+          success: false,
+          error: 'Ticket ID required'
+        });
+      }
+
+      const ticket = await Ticket.findByPk(ticketId, {
+        include: [{ model: Service, as: 'ticketService' }]
+      });
+
+      if (!ticket) {
+        return res.status(404).json({
+          success: false,
+          error: 'Ticket not found'
+        });
+      }
+
+      if (!['called', 'waiting'].includes(ticket.status)) {
+        return res.status(400).json({
+          success: false,
+          error: `Ticket with status "${ticket.status}" cannot be marked as missed`
+        });
+      }
+
+      await ticket.update({
+        status: 'missed',
+        missed_at: new Date(),
+        cancellation_reason: reason || 'Customer did not show'
+      });
+
+      console.log('✅ Ticket marked as missed');
+
+      if (ticket.counter_id) {
+        await Counter.update(
+          { current_ticket_id: null, status: 'active' },
+          { where: { id: ticket.counter_id } }
+        );
+        console.log('✅ Counter released');
+      }
+
+      if (global.io) {
+        global.io.emit('ticket_missed', {
+          ticket_number: ticket.ticket_number,
+          service: ticket.ticketService?.name,
+          status: 'missed',
+          missed_at: new Date()
+        });
+        global.io.emit('stats_update', { type: 'ticket', action: 'missed' });
+        global.io.emit('daily_report_update', {
+          date: new Date().toISOString().split('T')[0]
+        });
+        console.log('📢 WebSocket: ticket_missed emitted');
+      }
+
+      res.json({
+        success: true,
+        message: `Ticket ${ticket.ticket_number} marked as missed`,
+        ticket: {
+          id: ticket.id,
+          number: ticket.ticket_number,
+          service: ticket.ticketService?.name,
+          status: 'missed'
+        }
+      });
+
+    } catch (error) {
+      console.error('❌ Mark as missed error:', error);
       res.status(500).json({
         success: false,
         error: error.message

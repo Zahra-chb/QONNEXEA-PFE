@@ -1,7 +1,12 @@
-// routes/statsRoutes.js
+// backend/src/routes/statsRoutes.js
+
 const express = require('express');
 const router = express.Router();
 const StatsService = require('../services/statsService');
+const { authMiddleware, requireAdmin } = require('../middlewares/auth');
+const reportController = require('../controllers/reportController');
+
+// ==================== STATISTIQUES ====================
 
 // Get daily statistics (no auth for now)
 router.get('/daily', async (req, res) => {
@@ -118,6 +123,14 @@ router.get('/counters', async (req, res) => {
   }
 });
 
+// ==================== RAPPORTS PDF ====================
+
+// Exporter un rapport PDF (admin only)
+router.get('/export', authMiddleware, requireAdmin, reportController.exportReport);
+
+// Récupérer la liste des rapports (admin only)
+router.get('/list', authMiddleware, requireAdmin, reportController.getReportsList);
+
 // Test route
 router.get('/test', (req, res) => {
   res.json({ 
@@ -129,7 +142,9 @@ router.get('/test', (req, res) => {
       period: '/api/stats/period?start=YYYY-MM-DD&end=YYYY-MM-DD',
       employee: '/api/stats/employee/:employeeId',
       services: '/api/stats/services',
-      counters: '/api/stats/counters'
+      counters: '/api/stats/counters',
+      export: '/api/stats/export?date=YYYY-MM-DD',
+      list: '/api/stats/list'
     }
   });
 });
