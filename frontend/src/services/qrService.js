@@ -6,9 +6,14 @@ class QRService {
     this.tokenExpiry = null;
     this.updateInterval = null;
     this.listeners = [];
-    // ✅ USE YOUR ACTUAL IP ADDRESS
-    this.myIp = '10.191.13.243';  // ← CHANGED TO YOUR IP
-    this.port = '3000';
+  }
+
+  getCurrentHost() {
+    const hostname = window.location.hostname;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return 'localhost';
+    }
+    return hostname;
   }
 
   generateToken() {
@@ -55,8 +60,15 @@ class QRService {
   
   getCurrentQRUrl() {
     const token = this.getCurrentToken();
-    // ✅ Now uses your correct IP
-    return `http://${this.myIp}:${this.port}/qonnexea?token=${token}`;
+    const host = this.getCurrentHost();
+    const port = '3000';
+    
+    console.log('Generating QR URL with host:', host, 'token:', token);
+    
+    if (host === 'localhost') {
+      return `http://localhost:${port}/qonnexea?token=${token}`;
+    }
+    return `http://${host}:${port}/qonnexea?token=${token}`;
   }
   
   validateToken(token) {
@@ -119,4 +131,5 @@ class QRService {
   }
 }
 
-export default new QRService();
+const qrService = new QRService();
+export default qrService;

@@ -25,32 +25,26 @@ const VipDashboard = ({ user, onLogout }) => {
     notes: ''
   });
 
-  // Function to play notification sound on user click
-  const playNotificationSound = () => {
-    try {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (AudioContext) {
-        const audioCtx = new AudioContext();
-        const oscillator = audioCtx.createOscillator();
-        const gainNode = audioCtx.createGain();
-        
-        oscillator.connect(gainNode);
-        gainNode.connect(audioCtx.destination);
-        
-        oscillator.frequency.value = 800;
-        gainNode.gain.value = 0.3;
-        
-        oscillator.start();
-        gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.5);
-        oscillator.stop(audioCtx.currentTime + 0.5);
-        
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume();
-        }
-      }
-    } catch (err) {
-      console.log('Audio not supported or blocked:', err);
-    }
+  // Format date to French format (DD/MM/YYYY)
+  const formatDateFrench = (dateString) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+  };
+
+  // Format datetime to French format
+  const formatDateTimeFrench = (dateString) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    }) + ' at ' + date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   };
 
   // Load appointments
@@ -82,50 +76,56 @@ const VipDashboard = ({ user, onLogout }) => {
     try {
       const response = await fetch(`${API_URL}/api/services`);
       const data = await response.json();
-      console.log('📦 Services response:', data);
       
       if (data.success && data.services) {
         setServices(data.services);
       } else if (data.services) {
         setServices(data.services);
-      } else {
-        console.error('Unexpected response format:', data);
       }
     } catch (err) {
       console.error('Error loading services:', err);
     }
   };
 
-  // Load notifications (without auto-sound)
+  // Load notifications (ONLY unread ones)
   const loadNotifications = async () => {
     try {
       const token = authService.getToken();
-      const response = await fetch(`${API_URL}/api/notifications`, {
+      const response = await fetch(`${API_URL}/api/notifications?unreadOnly=true&_=${Date.now()}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
       const data = await response.json();
       if (data.success) {
-        const oldCount = unreadCount;
-        const newNotifications = data.notifications;
-        setNotifications(newNotifications);
-        const newUnreadCount = newNotifications.filter(n => !n.is_read).length;
-        setUnreadCount(newUnreadCount);
-        
-        if (newUnreadCount > oldCount && Notification.permission === 'granted') {
-          const lastNotification = newNotifications.find(n => !n.is_read);
-          if (lastNotification) {
-            new Notification('QONNEXA VIP', {
-              body: lastNotification.message,
-              icon: '/logo192.png'
-            });
-          }
-        } else if (Notification.permission !== 'denied') {
-          Notification.requestPermission();
-        }
+        setNotifications(data.notifications || []);
+        setUnreadCount(data.notifications?.length || 0);
+        console.log(`✅ Loaded ${data.notifications?.length || 0} unread notifications`);
       }
     } catch (err) {
       console.error('Error loading notifications:', err);
+    }
+  };
+
+  // Clear ALL notifications (permanently delete)
+  const clearAllNotifications = async () => {
+    try {
+      const token = authService.getToken();
+      const response = await fetch(`${API_URL}/api/notifications/clear-all`, {
+        method: 'DELETE',
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (response.ok) {
+        setNotifications([]);
+        setUnreadCount(0);
+        setShowNotifications(false);
+        console.log('✅ All notifications cleared');
+      }
+    } catch (err) {
+      console.error('Error clearing notifications:', err);
     }
   };
 
@@ -137,23 +137,12 @@ const VipDashboard = ({ user, onLogout }) => {
         method: 'PUT',
         headers: { 'Authorization': `Bearer ${token}` }
       });
-      loadNotifications();
+      
+      setNotifications(prev => prev.filter(n => n.id !== id));
+      setUnreadCount(prev => prev - 1);
+      
     } catch (err) {
       console.error('Error marking as read:', err);
-    }
-  };
-
-  // Mark all as read
-  const markAllAsRead = async () => {
-    try {
-      const token = authService.getToken();
-      await fetch(`${API_URL}/api/notifications/read-all`, {
-        method: 'PUT',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      loadNotifications();
-    } catch (err) {
-      console.error('Error marking all as read:', err);
     }
   };
 
@@ -320,18 +309,17 @@ const VipDashboard = ({ user, onLogout }) => {
                   borderRadius: '12px', 
                   fontSize: '12px'
                 }}>
-                  {type === 'past' ? 'Passé' : isConfirmed ? 'Confirmé' : 'En attente'}
+                  {type === 'past' ? 'Past' : isConfirmed ? 'Confirmed' : 'Pending'}
                 </span>
               </div>
               
               <p style={{ color: '#666', marginBottom: '5px' }}>
-                📅 {apt.scheduled_time ? new Date(apt.scheduled_time).toLocaleDateString('fr-FR') : 'Date non définie'} 
-                {apt.scheduled_time && ` à ${new Date(apt.scheduled_time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
+                📅 {apt.scheduled_time ? formatDateTimeFrench(apt.scheduled_time) : 'Date not set'}
               </p>
               
               {apt.advisor && (
                 <p style={{ color: '#0B2E59', marginBottom: '5px' }}>
-                  👤 Conseiller: {apt.advisor.user?.first_name} {apt.advisor.user?.last_name}
+                  👤 Advisor: {apt.advisor.user?.first_name} {apt.advisor.user?.last_name}
                 </p>
               )}
               
@@ -343,7 +331,7 @@ const VipDashboard = ({ user, onLogout }) => {
 
               {apt.confirmed_at && (
                 <p style={{ color: '#0B2E59', fontSize: '12px', marginTop: '5px' }}>
-                  ✔ Confirmé le: {new Date(apt.confirmed_at).toLocaleDateString('fr-FR')} à {new Date(apt.confirmed_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                  ✔ Confirmed on: {formatDateTimeFrench(apt.confirmed_at)}
                 </p>
               )}
             </div>
@@ -355,47 +343,26 @@ const VipDashboard = ({ user, onLogout }) => {
     return (
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <h2 style={{ fontSize: '22px', color: '#0B2E59' }}>Mes Rendez-vous VIP</h2>
-          <div style={{ display: 'flex', gap: '10px' }}>
-            <button 
-              onClick={() => {
-                loadAppointments();
-                loadNotifications();
-              }}
-              style={{ 
-                background: '#0B2E59', 
-                color: 'white', 
-                padding: '8px 15px', 
-                border: 'none', 
-                borderRadius: '5px', 
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px'
-              }}
-            >
-              🔄 Refresh
-            </button>
-            <button 
-              onClick={() => setShowAppointmentForm(true)}
-              style={{ background: '#0B2E59', color: 'white', padding: '8px 15px', border: 'none', borderRadius: '5px', cursor: 'pointer' }}
-            >
-              + Nouveau rendez-vous
-            </button>
-          </div>
+          <h2 style={{ fontSize: '22px', color: '#0B2E59' }}>My VIP Appointments</h2>
+          <button 
+            onClick={() => setShowAppointmentForm(true)}
+            style={{ background: '#0B2E59', color: 'white', padding: '8px 15px', border: 'none', borderRadius: '5px', cursor: 'pointer' }}
+          >
+            + New Appointment
+          </button>
         </div>
 
-        {loading && <p>Chargement...</p>}
+        {loading && <p>Loading...</p>}
         {error && <p style={{ color: '#D71920' }}>{error}</p>}
 
         {!loading && appointments.length === 0 ? (
-          <p style={{ color: '#999', textAlign: 'center', padding: '40px' }}>Aucun rendez-vous trouvé</p>
+          <p style={{ color: '#999', textAlign: 'center', padding: '40px' }}>No appointments found</p>
         ) : (
           <div>
             {confirmedAppointments.length > 0 && (
               <div style={{ marginBottom: '30px' }}>
                 <h3 style={{ color: '#0B2E59', marginBottom: '15px', fontSize: '18px' }}>
-                  ✅ À venir - Confirmés ({confirmedAppointments.length})
+                  ✅ Upcoming - Confirmed ({confirmedAppointments.length})
                 </h3>
                 {confirmedAppointments.map(apt => renderAppointmentCard(apt, 'confirmed'))}
               </div>
@@ -404,7 +371,7 @@ const VipDashboard = ({ user, onLogout }) => {
             {pendingAppointments.length > 0 && (
               <div style={{ marginBottom: '30px' }}>
                 <h3 style={{ color: '#FFA500', marginBottom: '15px', fontSize: '18px' }}>
-                  ⏳ À venir - En attente ({pendingAppointments.length})
+                  ⏳ Upcoming - Pending ({pendingAppointments.length})
                 </h3>
                 {pendingAppointments.map(apt => renderAppointmentCard(apt, 'pending'))}
               </div>
@@ -413,7 +380,7 @@ const VipDashboard = ({ user, onLogout }) => {
             {pastAppointments.length > 0 && (
               <div style={{ marginBottom: '30px' }}>
                 <h3 style={{ color: '#999', marginBottom: '15px', fontSize: '18px' }}>
-                  📅 Passés ({pastAppointments.length})
+                  📅 Past ({pastAppointments.length})
                 </h3>
                 {pastAppointments.map(apt => renderAppointmentCard(apt, 'past'))}
               </div>
@@ -429,6 +396,9 @@ const VipDashboard = ({ user, onLogout }) => {
       '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
       '14:00', '14:30', '15:00', '15:30', '16:00', '16:30'
     ];
+
+    // Get min date for date picker (today in YYYY-MM-DD format)
+    const today = new Date().toISOString().split('T')[0];
 
     return (
       <div style={{ 
@@ -515,7 +485,7 @@ const VipDashboard = ({ user, onLogout }) => {
                 value={formData.date} 
                 onChange={handleInputChange} 
                 required 
-                min={new Date().toISOString().split('T')[0]} 
+                min={today}
                 style={{ width: '100%', padding: '12px', border: '1px solid #ddd', borderRadius: '8px', fontSize: '16px' }} 
               />
             </div>
@@ -609,11 +579,7 @@ const VipDashboard = ({ user, onLogout }) => {
   const NotificationBell = () => (
     <div style={{ position: 'relative', display: 'inline-block' }}>
       <button
-        onClick={() => {
-          setShowNotifications(!showNotifications);
-          loadNotifications();
-          playNotificationSound();
-        }}
+        onClick={() => setShowNotifications(!showNotifications)}
         style={{
           background: 'transparent',
           border: 'none',
@@ -667,37 +633,31 @@ const VipDashboard = ({ user, onLogout }) => {
             borderRadius: '12px 12px 0 0'
           }}>
             <h3 style={{ margin: 0, fontSize: '16px' }}>🔔 Notifications</h3>
-            <div style={{ display: 'flex', gap: '10px' }}>
+            {unreadCount > 0 && (
               <button
-                onClick={() => {
-                  loadNotifications();
-                  setShowNotifications(true);
-                  playNotificationSound();
+                onClick={clearAllNotifications}
+                style={{ 
+                  background: '#D71920', 
+                  color: 'white', 
+                  border: 'none', 
+                  borderRadius: '20px',
+                  padding: '5px 12px',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  fontWeight: '500'
                 }}
-                style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: 'white', cursor: 'pointer', fontSize: '14px', padding: '4px 10px', borderRadius: '5px' }}
-                title="Refresh notifications"
               >
-                🔄
+                Clear All
               </button>
-              {unreadCount > 0 && (
-                <button
-                  onClick={() => {
-                    markAllAsRead();
-                    setShowNotifications(true);
-                  }}
-                  style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: 'white', cursor: 'pointer', fontSize: '12px', padding: '4px 10px', borderRadius: '5px' }}
-                >
-                  Mark all read
-                </button>
-              )}
-            </div>
+            )}
           </div>
           
           <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
             {notifications.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '40px', color: '#999' }}>
-                <span style={{ fontSize: '32px' }}>🔔</span>
-                <p style={{ marginTop: '10px' }}>No notifications yet</p>
+                <span style={{ fontSize: '32px' }}>✨</span>
+                <p style={{ marginTop: '10px' }}>All caught up!</p>
+                <p style={{ fontSize: '12px', color: '#bbb' }}>No new notifications</p>
               </div>
             ) : (
               notifications.map(notif => (
@@ -708,35 +668,28 @@ const VipDashboard = ({ user, onLogout }) => {
                     padding: '15px 20px',
                     margin: '0',
                     borderBottom: '1px solid #F0F0F0',
-                    background: notif.is_read ? 'white' : '#E8F0FE',
-                    borderLeft: notif.is_read ? 'none' : '3px solid #0B2E59',
-                    cursor: 'pointer'
+                    background: '#E8F0FE',
+                    borderLeft: '3px solid #0B2E59',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s'
                   }}
+                  onMouseEnter={(e) => e.currentTarget.style.background = '#dfebf9'}
+                  onMouseLeave={(e) => e.currentTarget.style.background = '#E8F0FE'}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div style={{ flex: 1 }}>
-                      <p style={{ margin: '0 0 5px 0', fontWeight: 'bold', color: '#333', fontSize: '14px' }}>
-                        {notif.type === 'appointment_confirmed' && '✅ '}
-                        {notif.type === 'appointment_cancelled' && '❌ '}
+                      <p style={{ margin: '0 0 5px 0', fontWeight: '500', color: '#1e2a3e', fontSize: '14px', lineHeight: '1.4' }}>
                         {notif.message}
                       </p>
                       <p style={{ margin: '0', fontSize: '11px', color: '#999' }}>
                         {new Date(notif.createdAt).toLocaleString()}
                       </p>
                     </div>
-                    {!notif.is_read && (
-                      <span style={{ width: '8px', height: '8px', background: '#D71920', borderRadius: '50%', display: 'inline-block' }} />
-                    )}
+                    <span style={{ width: '8px', height: '8px', background: '#D71920', borderRadius: '50%', display: 'inline-block', marginLeft: '10px' }} />
                   </div>
                 </div>
               ))
             )}
-          </div>
-          
-          <div style={{ padding: '10px 20px', borderTop: '1px solid #E0E0E0', textAlign: 'center', background: '#F8F9FA', borderRadius: '0 0 12px 12px' }}>
-            <button onClick={() => loadNotifications()} style={{ background: 'none', border: 'none', color: '#0B2E59', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}>
-              🔄 Pull to refresh
-            </button>
           </div>
         </div>
       )}
