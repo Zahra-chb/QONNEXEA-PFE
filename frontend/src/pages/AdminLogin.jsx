@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+// Helper for backend URL
 const getBackendUrl = () => {
   const hostname = window.location.hostname;
   if (hostname === 'localhost' || hostname === '127.0.0.1') {
@@ -13,53 +14,74 @@ const getBackendUrl = () => {
 
 const AdminLogin = ({ onLogin }) => {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');  // ← CHANGE: utiliser email au lieu de username
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    
-    console.log('🔐 ADMIN LOGIN - EMAIL:', email);
-    console.log('🔐 ADMIN LOGIN - PASSWORD:', password);
-    
-    setLoading(true);
-    setError('');
+  e.preventDefault();
+  setLoading(true);
+  setError('');
 
-    try {
-      const response = await fetch(`${getBackendUrl()}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })  // ← maintenant email est défini
-      });
+  try {
+    // Build email from username
+    const email = username.includes('@') ? username : `${username}@bank.com`;
+    
+    // Get backend URL
+    const hostname = window.location.hostname;
+    const backendUrl = hostname === 'localhost' || hostname === '127.0.0.1' 
+      ? 'http://localhost:5000' 
+      : `http://${hostname}:5000`;
+    
+    const loginUrl = `${backendUrl}/api/auth/login`;
+    
+    // Debug logs
+    console.log('📍 Current hostname:', hostname);
+    console.log('🔧 Backend URL:', backendUrl);
+    console.log('📡 Login URL:', loginUrl);
+    console.log('📧 Email:', email);
+    
+    const response = await fetch(loginUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
 
-      const data = await response.json();
-      console.log('📥 ADMIN LOGIN - Response:', data);
+    const data = await response.json();
+    console.log('📥 Login response:', data);
+    
+    if (data.success) {
+      const user = data.user;
       
-      if (data.success && data.token) {
-        const user = data.user;
-        console.log('✅ ADMIN LOGIN - User role:', user.role);
+      // Check if user is admin (NOT super_admin)
+      if (user.role === 'admin' || user.role === 'counter_admin') {
         
+        // Save to localStorage
         localStorage.setItem('token', data.token);
-        localStorage.setItem('auth_token', data.token);
         localStorage.setItem('user', JSON.stringify(user));
         
-        if (onLogin) {
-          onLogin(user);
-        }
+        // Call the onLogin callback
+        if (onLogin) onLogin(user);
         
+        // Redirect to /admin
         navigate('/admin');
+        
+      } else if (user.role === 'super_admin') {
+        setError('This is a Super Admin account. Please use Super Admin login page.');
       } else {
-        setError(data.error || 'Invalid email or password');
+        setError('This account does not have admin privileges');
       }
-    } catch (err) {
-      console.error('❌ ADMIN LOGIN error:', err);
-      setError('Login failed. Please try again.');
-    } finally {
-      setLoading(false);
+    } else {
+      setError(data.error || 'Invalid username or password');
     }
-  };
+  } catch (err) {
+    console.error('❌ Login error:', err);
+    setError('Login failed. Please try again.');
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div style={{ 
@@ -71,6 +93,7 @@ const AdminLogin = ({ onLogin }) => {
       padding: '20px',
       fontFamily: 'Arial, sans-serif'
     }}>
+      
       <div style={{ 
         background: 'white', 
         borderRadius: '15px',
@@ -79,8 +102,15 @@ const AdminLogin = ({ onLogin }) => {
         maxWidth: '400px',
         boxShadow: '0 10px 30px rgba(0,0,0,0.2)'
       }}>
+        
         <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-          <h1 style={{ fontSize: '48px', fontWeight: 'bold', color: '#0B2E59', marginBottom: '5px', letterSpacing: '2px' }}>
+          <h1 style={{ 
+            fontSize: '48px', 
+            fontWeight: 'bold', 
+            color: '#0B2E59', 
+            marginBottom: '5px',
+            letterSpacing: '2px'
+          }}>
             AGB
           </h1>
           <p style={{ color: '#666', fontSize: '14px' }}>Administration Portal</p>
@@ -88,13 +118,19 @@ const AdminLogin = ({ onLogin }) => {
 
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: '20px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', color: '#333', fontSize: '14px', fontWeight: 'bold' }}>
-              Email
+            <label style={{ 
+              display: 'block', 
+              marginBottom: '8px', 
+              color: '#333',
+              fontSize: '14px',
+              fontWeight: 'bold'
+            }}>
+              Username
             </label>
             <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               style={{
                 width: '100%',
                 padding: '12px 15px',
@@ -103,13 +139,19 @@ const AdminLogin = ({ onLogin }) => {
                 fontSize: '16px',
                 outline: 'none'
               }}
-              placeholder="Enter your email"
+              placeholder="Enter your username"
               required
             />
           </div>
 
           <div style={{ marginBottom: '25px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', color: '#333', fontSize: '14px', fontWeight: 'bold' }}>
+            <label style={{ 
+              display: 'block', 
+              marginBottom: '8px', 
+              color: '#333',
+              fontSize: '14px',
+              fontWeight: 'bold'
+            }}>
               Password
             </label>
             <input
