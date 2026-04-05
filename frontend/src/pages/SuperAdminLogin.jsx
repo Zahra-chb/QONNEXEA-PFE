@@ -1,8 +1,10 @@
 // frontend/src/pages/SuperAdminLogin.jsx
 
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 const SuperAdminLogin = ({ onLogin }) => {
+  const navigate = useNavigate();
   const [email, setEmail] = useState('superadmin@bank.com');
   const [password, setPassword] = useState('superadmin123');
   const [error, setError] = useState('');
@@ -10,26 +12,29 @@ const SuperAdminLogin = ({ onLogin }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    console.log('🔐 Super Admin login attempt:', email);
     setLoading(true);
     setError('');
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/login', {
+      const hostname = window.location.hostname;
+      const backendUrl = hostname === 'localhost' || hostname === '127.0.0.1' 
+        ? 'http://localhost:5000' 
+        : `http://${hostname}:5000`;
+      
+      const response = await fetch(`${backendUrl}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
       });
-      
+
       const data = await response.json();
-      console.log('📥 Super Admin response:', data);
       
       if (data.success) {
         const user = data.user;
         
+        // Only allow super_admin role
         if (user.role !== 'super_admin') {
-          setError('This account does not have Super Admin privileges');
+          setError('This account does not have Super Admin privileges. Please use the correct login page.');
           setLoading(false);
           return;
         }
@@ -37,20 +42,16 @@ const SuperAdminLogin = ({ onLogin }) => {
         localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(user));
         
-        // ✅ UNIQUEMENT onLogin - PAS DE NAVIGATION ICI
-        if (onLogin) {
-          onLogin(user);
-        }
+        if (onLogin) onLogin(user);
         
-        // ✅ PAS DE window.location.href
-        
+        navigate('/superadmin');
       } else {
         setError(data.error || 'Invalid email or password');
-        setLoading(false);
       }
     } catch (err) {
-      console.error('❌ Login error:', err);
-      setError('Cannot connect to server. Make sure backend is running on port 5000');
+      console.error('Login error:', err);
+      setError('Login failed. Please try again.');
+    } finally {
       setLoading(false);
     }
   };
@@ -124,8 +125,7 @@ const SuperAdminLogin = ({ onLogin }) => {
               padding: '12px', 
               borderRadius: '10px', 
               marginBottom: '20px', 
-              textAlign: 'center',
-              borderLeft: '4px solid #D71920'
+              textAlign: 'center'
             }}>
               {error}
             </div>
@@ -144,8 +144,7 @@ const SuperAdminLogin = ({ onLogin }) => {
               fontSize: '16px', 
               fontWeight: 'bold', 
               cursor: loading ? 'not-allowed' : 'pointer', 
-              opacity: loading ? 0.7 : 1,
-              transition: 'all 0.3s'
+              opacity: loading ? 0.7 : 1
             }}
           >
             {loading ? 'LOGGING IN...' : 'LOGIN'}
@@ -160,7 +159,7 @@ const SuperAdminLogin = ({ onLogin }) => {
           textAlign: 'center',
           fontSize: '12px'
         }}>
-          <p style={{ fontWeight: 'bold', marginBottom: '5px', color: '#0B2E59' }}>🔐 Super Admin Credentials:</p>
+          <p style={{ fontWeight: 'bold', marginBottom: '5px', color: '#0B2E59' }}>🔐 Super Admin Access Only:</p>
           <p style={{ fontFamily: 'monospace' }}>superadmin@bank.com / superadmin123</p>
         </div>
       </div>

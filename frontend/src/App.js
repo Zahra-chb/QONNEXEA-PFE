@@ -21,6 +21,8 @@ import VipLogin from './pages/VipLogin';
 import VipDashboard from './pages/VipDashboard';
 import AdminLogin from './pages/AdminLogin';
 import SuperAdminLogin from './pages/SuperAdminLogin';
+import VIPAppointments from './common/VIPAppointments';
+import VIPNotifications from './common/VIPNotifications';
 
 import './App.css';
 
@@ -123,6 +125,8 @@ function App() {
           />
 
           {/* ===== ADMIN (Counter Manager) ===== */}
+          
+                    {/* ===== ADMIN (Counter Manager) ===== */}
           <Route path="/admin-login" element={<AdminLogin />} />
           <Route
             path="/admin"
@@ -132,16 +136,24 @@ function App() {
                   admin={adminUser}
                   onLogout={handleLogout}
                 />
-              ) : superAdminUser ? (
-                <Navigate to="/superadmin" replace />
               ) : (
-                <AdminLogin onLogin={(user) => {
-                  if (user.role === 'super_admin') {
-                    setSuperAdminUser(user);
-                  } else {
-                    setAdminUser(user);
-                  }
-                }} />
+                <Navigate to="/admin-login" replace />
+              )
+            }
+          />
+
+          {/* ===== SUPER ADMIN ===== */}
+          <Route path="/superadmin-login" element={<SuperAdminLogin />} />
+          <Route
+            path="/superadmin"
+            element={
+              superAdminUser ? (
+                <SuperAdminDashboard
+                  admin={superAdminUser}
+                  onLogout={handleLogout}
+                />
+              ) : (
+                <Navigate to="/superadmin-login" replace />
               )
             }
           />
@@ -161,23 +173,10 @@ function App() {
             }
           />
 
-          {/* ===== SUPER ADMIN ===== */}
-          <Route path="/superadmin-login" element={<SuperAdminLogin />} />
-          <Route
-            path="/superadmin"
-            element={
-              superAdminUser ? (
-                <SuperAdminDashboard
-                  admin={superAdminUser}
-                  onLogout={handleLogout}
-                />
-              ) : adminUser ? (
-                <Navigate to="/admin" replace />
-              ) : (
-                <SuperAdminLogin onLogin={(user) => setSuperAdminUser(user)} />
-              )
-            }
-          />
+
+          {/* ===== NEW VIP APPOINTMENT ROUTES ===== */}
+          <Route path="/admin/vip-appointments" element={<VIPAppointments />} />
+          <Route path="/vip/notifications" element={<VIPNotifications />} />
           
           {/* 404 Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -610,3 +610,105 @@
     gap: 10px;
   }
 }
+/* New styles for satisfaction questions */
+
+.rating-question-item {
+  margin-bottom: 25px;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 12px;
+}
+
+.rating-question-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0B2E59;
+  margin-bottom: 12px;
+}
+
+.yesno-question-item {
+  margin-bottom: 25px;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 12px;
+}
+
+.yesno-buttons {
+  display: flex;
+  gap: 15px;
+}
+
+.yesno-btn {
+  padding: 10px 25px;
+  border: 2px solid #ddd;
+  border-radius: 30px;
+  background: white;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+.yesno-btn.yes-active {
+  background: #28a745;
+  border-color: #28a745;
+  color: white;
+}
+
+.yesno-btn.no-active {
+  background: #dc3545;
+  border-color: #dc3545;
+  color: white;
+}
+
+.comment-field {
+  margin-top: -15px;
+  margin-bottom: 15px;
+  padding-left: 15px;
+}
+
+.comments-input-small {
+  width: 100%;
+  padding: 10px 15px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.improvement-section {
+  margin-bottom: 25px;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 12px;
+}
+
+.ticket-info-simple {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 15px;
+  background: white;
+  padding: 15px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+.ticket-label-simple {
+  font-size: 14px;
+  color: #666;
+}
+
+.ticket-number-simple {
+  font-size: 24px;
+  font-weight: bold;
+  color: #0B2E59;
+  font-family: monospace;
+}
+
+.ticket-service-simple {
+  font-size: 14px;
+  color: #D71920;
+  font-weight: 500;
+}

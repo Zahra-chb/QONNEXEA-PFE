@@ -6,6 +6,18 @@ import { io } from 'socket.io-client';
 import { API_URL, SOCKET_URL } from '../config';
 import agbLogo from '../assets/agb-logo.png';
 import './EmployeeDashboard.css';
+ 
+const getServiceFullName = (code) => {
+  const names = {
+    'A': 'Account Opening',
+    'W': 'Withdrawal',
+    'D': 'Deposit',
+    'L': 'Loan',
+    'C': 'Complaint',
+    'XCH': 'Currency Exchange'
+  };
+  return names[code] || code;
+};
 
 const EmployeeDashboard = () => {
   const navigate = useNavigate();
@@ -155,26 +167,62 @@ const EmployeeDashboard = () => {
   }, [employee, loadEmployeeCounter]);
 
   // WebSocket connection
-  useEffect(() => {
-    const newSocket = io(SOCKET_URL, {
-      transports: ['websocket', 'polling'],
-      withCredentials: true
-    });
+// WebSocket connection for real-time updates
+useEffect(() => {
+  const newSocket = io(SOCKET_URL, {
+    transports: ['websocket', 'polling'],
+    withCredentials: true
+  });
 
-    newSocket.on('connect', () => {
-      setConnected(true);
-      loadQueueStatus();
-    });
+  newSocket.on('connect', () => {
+    console.log('🟢 WebSocket connected');
+    setConnected(true);
+    loadQueueStatus();
+    loadEmployeeCounter();
+  });
 
-    newSocket.on('disconnect', () => {
-      setConnected(false);
-    });
+  newSocket.on('disconnect', () => {
+    console.log('🔴 WebSocket disconnected');
+    setConnected(false);
+  });
 
-    newSocket.on('ticket-update', () => loadQueueStatus());
-    newSocket.on('ticket_called', () => loadQueueStatus());
+  // Listen for all ticket events
+  newSocket.on('ticket_created', () => {
+    console.log('📢 New ticket created - refreshing...');
+    loadQueueStatus();
+  });
 
-    return () => newSocket.disconnect();
-  }, [loadQueueStatus]);
+  newSocket.on('ticket_called', () => {
+    console.log('📢 Ticket called - refreshing...');
+    loadQueueStatus();
+    loadEmployeeCounter();
+  });
+
+  newSocket.on('ticket_completed', () => {
+    console.log('📢 Ticket completed - refreshing...');
+    loadQueueStatus();
+    loadEmployeeCounter();
+  });
+
+  newSocket.on('ticket_update', () => {
+    console.log('📢 Ticket update - refreshing...');
+    loadQueueStatus();
+  });
+
+  newSocket.on('counter_update', () => {
+    console.log('📢 Counter update - refreshing...');
+    loadEmployeeCounter();
+  });
+
+  newSocket.on('stats_update', () => {
+    console.log('📢 Stats update - refreshing...');
+    loadQueueStatus();
+  });
+
+  return () => {
+    newSocket.disconnect();
+  };
+}, [loadQueueStatus, loadEmployeeCounter]);
 
   const handleCallNext = async () => {
     if (!counter) {
@@ -254,42 +302,49 @@ const EmployeeDashboard = () => {
   };
 
   const handleComplete = async () => {
-    if (!currentTicket) {
-      setError('No ticket to complete');
-      return;
-    }
+  if (!currentTicket) {
+    setError('No ticket to complete');
+    return;
+  }
+  
+  setLoading(true);
+  setError('');
+  
+  try {
+    const token = localStorage.getItem('token');
+    const response = await fetch(`${API_URL}/api/employee/complete`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ ticketId: currentTicket.id })
+    });
     
-    setLoading(true);
-    setError('');
+    const data = await response.json();
     
-    try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${API_URL}/api/employee/complete`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ ticketId: currentTicket.id })
-      });
+    if (data && data.success) {
+      // ✅ AJOUTE CETTE LIGNE ICI - Sauvegarde le ticket complété
+      localStorage.setItem('completedTicket', JSON.stringify({
+        id: currentTicket.id,
+        number: currentTicket.number,
+        service: currentTicket.service,
+        completed_at: new Date().toISOString()
+      }));
       
-      const data = await response.json();
-      
-      if (data && data.success) {
-        setCurrentTicket(null);
-        setServingTime(0);
-        await loadQueueStatus();
-      } else {
-        setError(data?.error || 'Failed to complete ticket');
-      }
-    } catch (err) {
-      console.error('Complete error:', err);
-      setError('Error: ' + err.message);
-    } finally {
-      setLoading(false);
+      setCurrentTicket(null);
+      setServingTime(0);
+      await loadQueueStatus();
+    } else {
+      setError(data?.error || 'Failed to complete ticket');
     }
-  };
-
+  } catch (err) {
+    console.error('Complete error:', err);
+    setError('Error: ' + err.message);
+  } finally {
+    setLoading(false);
+  }
+};
   const handleMissedTicket = async () => {
     if (!currentTicket) {
       setError('No ticket to mark as missed');
@@ -409,7 +464,7 @@ const EmployeeDashboard = () => {
               <div className="ticket-details">
                 <div className="detail-row">
                   <span className="detail-label">Service:</span>
-                  <span className="detail-value">{currentTicket.service || 'Service'}</span>
+                  <span className="detail-value">{getServiceFullName(currentTicket.service) || 'Service'}</span>
                 </div>
                 <div className="detail-row">
                   <span className="detail-label">Status:</span>
@@ -477,11 +532,11 @@ const EmployeeDashboard = () => {
                   {queueList.map((ticket, index) => (
                     <tr key={ticket.id || index} className={index === 0 ? 'next-ticket' : ''}>
                       <td className="position-cell">{index + 1}</td>
-                      <td className="ticket-cell">{ticket.number}</td>
-                      <td><span className="service-badge">{ticket.service}</span></td>
-                      <td>{getTicketTypeBadge(ticket.ticket_type)}</td>
-                      <td>{ticket.is_vip ? '⭐ VIP' : '—'}</td>
-                      <td className="time-cell">{formatWaitTime(ticket.created_at)}</td>
+<td className="ticket-cell">{ticket.number}</td>
+<td><span className="service-badge">{getServiceFullName(ticket.service)}</span></td>
+<td>{getTicketTypeBadge(ticket.ticket_type)}</td>
+<td>{ticket.is_vip ? '⭐ VIP' : '—'}</td>
+<td className="time-cell">{formatWaitTime(ticket.created_at)}</td>
                     </tr>
                   ))}
                 </tbody>

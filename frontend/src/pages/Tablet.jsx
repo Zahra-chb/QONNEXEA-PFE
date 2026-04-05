@@ -1,16 +1,11 @@
-// frontend/src/pages/Tablet.jsx
-
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ticketService from '../services/ticketService';
 import qrService from '../services/qrService';
 import './Tablet.css';
 
-// Import images and video from src/assets
-//import agbLogo from '../assets/AGBLOGO.png';
 import qonnexaLogo from '../assets/LOgo QONNEXEA.png';
 import backgroundImage from '../assets/image.png';
-import welcomeVideo from '../assets/wellcom.mp4';
 
 const Tablet = () => {
   const navigate = useNavigate();
@@ -20,21 +15,6 @@ const Tablet = () => {
   const [creatingTicket, setCreatingTicket] = useState(false);
   const [error, setError] = useState('');
   const [qrUrl, setQrUrl] = useState('');
-  const [showVideo, setShowVideo] = useState(true);
-  const videoRef = useRef(null);
-
-  // Handle video end
-  const handleVideoEnd = () => {
-    setShowVideo(false);
-  };
-
-  // Handle click on video - go to tablet immediately
-  const handleVideoClick = () => {
-    if (videoRef.current) {
-      videoRef.current.pause();
-    }
-    setShowVideo(false);
-  };
 
   // Initialize QR service
   useEffect(() => {
@@ -114,22 +94,22 @@ const Tablet = () => {
   // Service icons
   const getServiceIcon = (code) => {
     const icons = {
-      'A': '👤',
-      'W': '💰',
+      'A': '🏦',
+      'W': '💸',
       'D': '💵',
-      'L': '🏦',
+      'L': '📋',
       'C': '💬',
       'XCH': '💱'
     };
-    return icons[code] || '🏢';
+    return icons[code] || '🎫';
   };
 
   const getWaitTimeDisplay = (code) => {
     const baseTimes = {
-      'A': 10,
+      'A': 5,
       'W': 3,
       'D': 5,
-      'L': 20,
+      'L': 15,
       'C': 10,
       'XCH': 5
     };
@@ -163,7 +143,7 @@ const Tablet = () => {
             ticket: {
               id: response.ticket.id,
               number: response.ticket.number,
-              service: getServiceDisplayName(serviceCode),
+              service: serviceCode,
               code: serviceCode,
               counter: Math.floor(Math.random() * 3) + 1,
               estimated_wait: response.ticket.estimated_wait,
@@ -181,61 +161,35 @@ const Tablet = () => {
     }
   };
 
-  // Video Welcome Screen
-  if (showVideo) {
-    return (
-      <div className="video-welcome-screen" onClick={handleVideoClick}>
-        <div className="video-container">
-          <video 
-            ref={videoRef}
-            src={welcomeVideo}
-            autoPlay 
-            muted={false}
-            playsInline
-            className="welcome-video"
-            onEnded={handleVideoEnd}
-          />
-          <div className="video-overlay"></div>
-        </div>
-        
-        <div className="tap-to-skip">
-          <span>Tap anywhere to skip →</span>
-        </div>
-      </div>
-    );
-  }
-
-  // Main Tablet Interface
   return (
     <div className="tablet-container">
       <div className="tablet-background" style={{ backgroundImage: `url(${backgroundImage})` }}></div>
       <div className="background-overlay"></div>
-<div className="tablet-header">
-  <div className="logo-section">
-    {/* ONLY QONNEXA LOGO - LARGER AND VISIBLE */}
-    <img src={qonnexaLogo} alt="QONNEXA" className="header-qonnexa-logo-large" />
-  </div>
-  <div className="welcome-text">
-    <h2>{t.welcome}</h2>
-  </div>
-  <div className="language-section">
-    <span className="frenar">FRENAR</span>
-    <div className="lang-buttons">
-      <button 
-        className={`lang-btn ${language === 'en' ? 'active' : ''}`}
-        onClick={() => setLanguage('en')}
-      >
-        EN
-      </button>
-      <button 
-        className={`lang-btn ${language === 'fr' ? 'active' : ''}`}
-        onClick={() => setLanguage('fr')}
-      >
-        FR
-      </button>
-    </div>
-  </div>
-</div>
+      <div className="tablet-header">
+        <div className="logo-section">
+          <img src={qonnexaLogo} alt="QONNEXA" className="header-qonnexa-logo-large" />
+        </div>
+        <div className="welcome-text">
+          <h2>{t.welcome}</h2>
+        </div>
+        <div className="language-section">
+          <span className="frenar">FRENAR</span>
+          <div className="lang-buttons">
+            <button 
+              className={`lang-btn ${language === 'en' ? 'active' : ''}`}
+              onClick={() => setLanguage('en')}
+            >
+              EN
+            </button>
+            <button 
+              className={`lang-btn ${language === 'fr' ? 'active' : ''}`}
+              onClick={() => setLanguage('fr')}
+            >
+              FR
+            </button>
+          </div>
+        </div>
+      </div>
       <div className="tablet-main">
         <div className="services-panel glass-effect">
           <h3 className="services-title">{t.selectService}</h3>
@@ -251,23 +205,19 @@ const Tablet = () => {
             {loading ? (
               <div className="loading-spinner">Loading services...</div>
             ) : (
-              getSortedServices().map((service) => {
-                const fullName = getServiceDisplayName(service.name);
-                return (
-                  <button 
-                    key={service.id} 
-                    className="service-card" 
-                    onClick={() => handlePhysicalTicket(service)}
-                    disabled={creatingTicket}
-                  >
-                    <span className="service-icon">{getServiceIcon(service.name)}</span>
-                    {/* REMOVED abbreviation - only full name */}
-                    <span className="service-name">{fullName}</span>
-                    <span className="service-wait">{t.waiting}: {getWaitTimeDisplay(service.name)} min</span>
-                    <span className="ticket-type-badge physical">{t.physicalTicket}</span>
-                  </button>
-                );
-              })
+              getSortedServices().map((service) => (
+                <button 
+                  key={service.id} 
+                  className="service-card" 
+                  onClick={() => handlePhysicalTicket(service)}
+                  disabled={creatingTicket}
+                >
+                  <span className="service-icon">{getServiceIcon(service.name)}</span>
+                  <span className="service-name">{getServiceDisplayName(service.name)}</span>
+                  <span className="service-wait">{t.waiting}: {getWaitTimeDisplay(service.name)} min</span>
+                  <span className="ticket-type-badge physical">{t.physicalTicket}</span>
+                </button>
+              ))
             )}
           </div>
         </div>

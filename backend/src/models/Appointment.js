@@ -1,5 +1,3 @@
-// backend/src/models/Appointment.js
-
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 
@@ -33,6 +31,13 @@ const Appointment = sequelize.define('Appointment', {
     type: DataTypes.ENUM('pending', 'confirmed', 'cancelled'),
     defaultValue: 'pending'
   },
+  // ✅ ADD THIS LINE
+  type: {
+  type: DataTypes.STRING(20),
+  defaultValue: 'vip',
+  allowNull: true,
+  field: 'type'
+},
   notes: {
     type: DataTypes.TEXT,
     allowNull: true

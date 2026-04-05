@@ -50,8 +50,8 @@ const io = new Server(server, {
       'http://localhost:3000',
       'http://127.0.0.1:3000',
       /////////////////
-      'http://10.191.13.243:3000',  // ← YOUR IP
-      'http://10.191.13.243:5000'   // ← YOUR IP
+     'http://10.137.57.243:3000',   // ← YOUR NEW IP
+      'http://10.137.57.243:5000'  // ← YOUR NEW IP
     ],
     credentials: true
   }
@@ -74,6 +74,18 @@ io.on('connection', (socket) => {
   socket.on('untrack-ticket', (ticketNumber) => {
     console.log(`👋 Client ${socket.id} stopped tracking: ${ticketNumber}`);
     socket.leave(`ticket-${ticketNumber}`);
+  });
+
+    // Client wants to track appointments (ADD THIS)
+  socket.on('track-appointments', (userId) => {
+    console.log(`👀 Client ${socket.id} tracking appointments for user: ${userId}`);
+    socket.join(`appointment_${userId}`);
+  });
+  
+  // Client stops tracking appointments (ADD THIS)
+  socket.on('untrack-appointments', (userId) => {
+    console.log(`👋 Client ${socket.id} stopped tracking appointments for user: ${userId}`);
+    socket.leave(`appointment_${userId}`);
   });
   
   socket.on('disconnect', () => {
@@ -164,6 +176,63 @@ const updateTicketAndBroadcast = async (ticketId, updates) => {
   }
 };
 
+// ==================== APPOINTMENT WEBSOCKET BROADCAST ====================
+// Broadcast appointment updates to all relevant clients
+const broadcastAppointmentUpdate = async (appointmentId, action, appointmentData = null) => {
+  try {
+    const { Appointment, Service, User, Advisor } = require('./models');
+    
+    let appointment = appointmentData;
+    if (!appointment && appointmentId) {
+      appointment = await Appointment.findByPk(appointmentId, {
+        include: [
+          { model: Service, as: 'service', attributes: ['id', 'name', 'code'] },
+          { model: User, as: 'client', attributes: ['id', 'first_name', 'last_name', 'email'] },
+          { 
+            model: Advisor, 
+            as: 'advisor',
+            include: [{ model: User, as: 'user', attributes: ['first_name', 'last_name'] }]
+          }
+        ]
+      });
+    }
+    
+    if (!appointment) return;
+    
+    if (global.io) {
+      global.io.emit('appointment_updated', {
+        action,
+        appointment: {
+          id: appointment.id,
+          user_id: appointment.user_id,
+          service_name: appointment.service?.name,
+          client_name: appointment.client ? `${appointment.client.first_name} ${appointment.client.last_name}` : 'VIP Client',
+          scheduled_time: appointment.scheduled_time,
+          confirmation_status: appointment.confirmation_status,
+          cancellation_reason: appointment.cancellation_reason
+        }
+      });
+      
+      if (appointment.user_id) {
+        global.io.emit(`appointment_${appointment.user_id}`, {
+          action,
+          appointment: {
+            id: appointment.id,
+            service_name: appointment.service?.name,
+            scheduled_time: appointment.scheduled_time,
+            confirmation_status: appointment.confirmation_status,
+            cancellation_reason: appointment.cancellation_reason
+          }
+        });
+      }
+      
+      console.log(`📢 WebSocket broadcast: appointment_${action} for appointment ${appointment.id}`);
+    }
+  } catch (error) {
+    console.error('Error broadcasting appointment update:', error);
+  }
+};
+
 // ==================== CONFIGURATION DE SÉCURITÉ ====================
 
 // 1. Helmet - Headers de sécurité
@@ -198,8 +267,8 @@ const corsOptions = {
   origin: [
     'http://localhost:3000',
     'http://127.0.0.1:3000',
-    'http://10.191.13.243:3000',  // ← YOUR IP
-    'http://10.191.13.243:5000'   // ← YOUR IP
+    'http://10.137.57.243:3000',   // ← YOUR NEW IP
+    'http://10.137.57.243:5000'   // ← YOUR IP
   ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -554,7 +623,7 @@ app.post('/api/tickets/generate', async (req, res) => {
 
     // Find service
     const service = await Service.findOne({ 
-      where: { name: serviceCode, is_active: true }
+      where: { code : serviceCode, is_active: true }
     });
     
     if (!service) {
@@ -647,7 +716,7 @@ app.post('/api/tickets/generate', async (req, res) => {
     // Broadcast update via WebSocket
     if (global.io) {
       setTimeout(() => {
-        global.io.emit('ticket-created', {
+        global.io.emit('ticket_created', {
           ticket_number: ticket.ticket_number,
           service: service.name
         });
@@ -687,6 +756,8 @@ app.post('/api/tickets/generate', async (req, res) => {
     });
   }
 });
+// VIP appointment booking
+
 // VIP appointment booking
 app.post('/api/tickets/vip-appointment', async (req, res) => {
   try {
@@ -805,7 +876,7 @@ app.post('/api/tickets/vip-appointment', async (req, res) => {
     }
     const ticketNumber = `VIP${serviceCode}${seqNumber.toString().padStart(3, '0')}`;
 
-    // Création du ticket
+     // Création du ticket
     const ticket = await Ticket.create({
       ticket_number: ticketNumber,
       service_id: service.id,
@@ -822,8 +893,34 @@ app.post('/api/tickets/vip-appointment', async (req, res) => {
       ticket_type: 'virtual'
     });
     
+    // ✅ AJOUTE CES 10 LIGNES ICI
+    const { v4: uuidv4 } = require('uuid');
+    const newAppointment = await Appointment.create({
+      id: uuidv4(),
+      user_id: clientId,
+      service_id: service.id,
+      scheduled_time: appointmentDate,
+      notes: reason,
+      status: 'pending',
+      confirmation_status: 'pending',
+      type: 'vip'
+    });
+    console.log('✅ Appointment created in appointments table:', newAppointment.id);
+    
     // Broadcast new ticket
     setTimeout(() => broadcastTicketUpdate(ticket.ticket_number), 500);
+  
+    // Broadcast to admins that a new VIP appointment was created
+    if (global.io) {
+      global.io.emit('appointment_created', {
+        appointmentId: ticket.id,
+        clientName: user ? `${user.first_name} ${user.last_name}` : 'VIP Client',
+        serviceName: service.name,
+        scheduledTime: appointmentDate,
+        ticketNumber: ticketNumber
+      });
+      console.log('📢 Broadcast: appointment_created for VIP appointment', ticketNumber);
+    }
     
     res.status(201).json({
       success: true,
@@ -2038,6 +2135,14 @@ app.put('/api/admin/appointments/:id/confirm', async (req, res) => {
       confirmed_at: new Date()
     });
     
+    // ✅ ADD THIS - Broadcast to all connected clients
+    if (global.io) {
+      global.io.emit('appointment_updated', { 
+        appointmentId: id, 
+        status: 'confirmed' 
+      });
+    }
+    
     res.json({ success: true, message: 'Rendez-vous confirmé', appointment });
   } catch (error) {
     console.error('❌ Error confirming appointment:', error);
@@ -2062,6 +2167,14 @@ app.put('/api/admin/appointments/:id/cancel', async (req, res) => {
       cancelled_at: new Date(),
       cancellation_reason: reason || 'Annulé par l\'admin'
     });
+    
+    // ✅ ADD THIS - Broadcast to all connected clients
+    if (global.io) {
+      global.io.emit('appointment_updated', { 
+        appointmentId: id, 
+        status: 'cancelled' 
+      });
+    }
     
     res.json({ success: true, message: 'Rendez-vous annulé', appointment });
   } catch (error) {
@@ -2148,12 +2261,19 @@ app.get('/api/admin/appointments', async (req, res) => {
 });
 
 // PUT /api/admin/appointments/:id/confirm - Confirmer un rendez-vous
+// PUT /api/admin/appointments/:id/confirm - Confirmer un rendez-vous
 app.put('/api/admin/appointments/:id/confirm', async (req, res) => {
   try {
     const { id } = req.params;
     const { advisorId } = req.body;
     
-    const appointment = await Appointment.findByPk(id);
+    const appointment = await Appointment.findByPk(id, {
+      include: [
+        { model: User, as: 'client', attributes: ['id', 'first_name', 'last_name'] },
+        { model: Service, as: 'service', attributes: ['name'] }
+      ]
+    });
+    
     if (!appointment) {
       return res.status(404).json({ success: false, error: 'Rendez-vous non trouvé' });
     }
@@ -2165,32 +2285,85 @@ app.put('/api/admin/appointments/:id/confirm', async (req, res) => {
       confirmed_at: new Date()
     });
     
+    // Send notification to client
+    if (appointment.user_id) {
+      const { v4: uuidv4 } = require('uuid');
+      const formattedDate = new Date(appointment.scheduled_time).toLocaleString();
+      
+      await Notification.create({
+        id: uuidv4(),
+        user_id: appointment.user_id,
+        type: 'appointment_confirmed',
+        title: '✅ Appointment Confirmed',
+        message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${formattedDate} has been ACCEPTED.`,
+        is_read: false,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+    }
+    
+    // BROADCAST VIA WEBSOCKET
+    await broadcastAppointmentUpdate(id, 'confirmed');
+    
     res.json({ success: true, message: 'Rendez-vous confirmé' });
   } catch (error) {
+    console.error('❌ Error confirming appointment:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
+// PUT /api/admin/appointments/:id/cancel - Annuler un rendez-vous
 // PUT /api/admin/appointments/:id/cancel - Annuler un rendez-vous
 app.put('/api/admin/appointments/:id/cancel', async (req, res) => {
   try {
     const { id } = req.params;
     const { reason } = req.body;
     
-    const appointment = await Appointment.findByPk(id);
+    const appointment = await Appointment.findByPk(id, {
+      include: [
+        { model: User, as: 'client', attributes: ['id', 'first_name', 'last_name'] },
+        { model: Service, as: 'service', attributes: ['name'] }
+      ]
+    });
+    
     if (!appointment) {
       return res.status(404).json({ success: false, error: 'Rendez-vous non trouvé' });
     }
     
-    await appointment.update({
+    const cancelReason = reason || 'Annulé par l\'admin';
+    
+    const updateData = {
       status: 'cancelled',
       confirmation_status: 'cancelled',
       cancelled_at: new Date(),
-      cancellation_reason: reason || 'Annulé par l\'admin'
-    });
+      cancellation_reason: cancelReason
+    };
+    
+    await appointment.update(updateData);
+    
+    // Send notification to client
+    if (appointment.user_id) {
+      const { v4: uuidv4 } = require('uuid');
+      const formattedDate = new Date(appointment.scheduled_time).toLocaleString();
+      
+      await Notification.create({
+        id: uuidv4(),
+        user_id: appointment.user_id,
+        type: 'appointment_cancelled',
+        title: '❌ Appointment Cancelled',
+        message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${formattedDate} has been CANCELLED. Reason: ${cancelReason}`,
+        is_read: false,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+    }
+    
+    // BROADCAST VIA WEBSOCKET
+    await broadcastAppointmentUpdate(id, 'cancelled');
     
     res.json({ success: true, message: 'Rendez-vous annulé' });
   } catch (error) {
+    console.error('❌ Error cancelling appointment:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -2447,8 +2620,8 @@ async function startServer() {
     console.log('✅ Database connection established');
 
     try {
-      await sequelize.sync({ alter: true });
-      console.log('✅ Database synchronized successfully');
+// await sequelize.sync({ alter: true });
+console.log('✅ Database sync skipped (tables already exist)');      console.log('✅ Database synchronized successfully');
     } catch (syncError) {
       console.log('⚠️  Database sync error:', syncError.message);
       console.log('⚠️  Trying without alter...');

@@ -1,118 +1,99 @@
 // frontend/src/pages/Satisfaction.jsx
 
+import Navbar from "../common/Navbar";
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import surveyService from '../services/surveyService';
-import agbLogo from '../assets/agb-logo.png';
 import './Satisfaction.css';
 
 const Satisfaction = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [darkMode, setDarkMode] = useState(false);
-  const [currentDateTime, setCurrentDateTime] = useState(new Date());
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
-  // Form state
+  // Basic rating
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
-  
-  // Questions state
-  const [questions, setQuestions] = useState({
-    q1: 0, // Platform usability
-    q2: 0, // Service selection
-    q3: 0, // Waiting experience
-    q4: 0, // Employee interaction
-    q5: 0  // Overall satisfaction
-  });
-  
   const [comments, setComments] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Get ticket info from multiple sources
-  const ticketInfo = location.state?.ticket;
-  let ticketNumber = 'Unknown';
-  let ticketServiceName = 'Unknown';
-  let ticketId = null;
+  // NEW QUESTIONS
+  const [visitSatisfaction, setVisitSatisfaction] = useState(0);
+  const [waitingAcceptable, setWaitingAcceptable] = useState(null);
+  const [waitingComment, setWaitingComment] = useState('');
+  const [serviceQuality, setServiceQuality] = useState(0);
+  const [clarityInfo, setClarityInfo] = useState(null);
+  const [easeOfUse, setEaseOfUse] = useState(0);
+  const [improvement, setImprovement] = useState('');
 
-  // Try to get ticket from state
-  if (ticketInfo) {
-    ticketNumber = ticketInfo.number || 'Unknown';
-    ticketServiceName = ticketInfo.service || 'Unknown';
-    ticketId = ticketInfo.id;
-  }
-  
-  // If not in state, try localStorage
-  if (ticketNumber === 'Unknown') {
-    const savedTicketData = localStorage.getItem('completedTicketData');
-    if (savedTicketData) {
-      try {
-        const savedTicket = JSON.parse(savedTicketData);
-        ticketNumber = savedTicket.number || 'Unknown';
-        ticketServiceName = savedTicket.service || 'Unknown';
-        ticketId = savedTicket.id;
-      } catch (e) {
-        console.error('Error parsing saved ticket:', e);
-      }
-    }
-  }
-  
-  // Also try currentTicket
-  if (ticketNumber === 'Unknown') {
-    const currentTicket = localStorage.getItem('currentTicket');
-    if (currentTicket) {
-      try {
-        const ticket = JSON.parse(currentTicket);
-        ticketNumber = ticket.number || ticket.ticket_number || 'Unknown';
-        ticketServiceName = ticket.service || 'Unknown';
-        ticketId = ticket.id;
-      } catch (e) {
-        console.error('Error parsing current ticket:', e);
-      }
-    }
-  }
+  // Ticket state
+  const [ticketNumber, setTicketNumber] = useState('Unknown');
+  const [ticketServiceName, setTicketServiceName] = useState('Unknown');
+  const [ticketId, setTicketId] = useState(null);
 
+  // Load ticket information
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentDateTime(new Date());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const formatDate = (date) => {
-    return date.toLocaleDateString('en-US', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    });
-  };
-
-  const formatTime = (date) => {
-    return date.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
-  const handleNavigation = (path) => {
-    navigate(path);
-    setMobileMenuOpen(false);
-  };
-
-  const toggleDarkMode = () => {
-    setDarkMode(!darkMode);
-    document.body.classList.toggle('dark-mode');
-  };
-
-  const handleQuestionChange = (question, value) => {
-    setQuestions({
-      ...questions,
-      [question]: value
-    });
-  };
+    const loadTicketInfo = () => {
+      // 1. Try from location.state
+      if (location.state?.ticket) {
+        const ticket = location.state.ticket;
+        setTicketId(ticket.id);
+        setTicketNumber(ticket.number || ticket.ticket_number || 'Unknown');
+        setTicketServiceName(ticket.service || 'Unknown');
+        console.log('✅ Ticket from location.state:', ticket);
+        return;
+      }
+      
+      // 2. Try from completedTicket (new)
+      const completedTicket = localStorage.getItem('completedTicket');
+      if (completedTicket) {
+        try {
+          const ticket = JSON.parse(completedTicket);
+          setTicketId(ticket.id);
+          setTicketNumber(ticket.number || ticket.ticket_number || 'Unknown');
+          setTicketServiceName(ticket.service || 'Unknown');
+          console.log('✅ Ticket from completedTicket:', ticket);
+          return;
+        } catch(e) {}
+      }
+      
+      // 3. Try from completedTicketData (old)
+      const savedTicketData = localStorage.getItem('completedTicketData');
+      if (savedTicketData) {
+        try {
+          const ticket = JSON.parse(savedTicketData);
+          setTicketId(ticket.id);
+          setTicketNumber(ticket.number || 'Unknown');
+          setTicketServiceName(ticket.service || 'Unknown');
+          console.log('✅ Ticket from completedTicketData:', ticket);
+          return;
+        } catch(e) {}
+      }
+      
+      // 4. Try from currentTicket
+      const currentTicket = localStorage.getItem('currentTicket');
+      if (currentTicket) {
+        try {
+          const ticket = JSON.parse(currentTicket);
+          setTicketId(ticket.id);
+          setTicketNumber(ticket.number || ticket.ticket_number || 'Unknown');
+          setTicketServiceName(ticket.service || 'Unknown');
+          console.log('✅ Ticket from currentTicket:', ticket);
+          return;
+        } catch(e) {}
+      }
+      
+      // 5. If no ticket found, ask to create one
+      console.log('❌ No ticket found');
+      const confirm = window.confirm('No ticket found. Would you like to create a ticket first?');
+      if (confirm) {
+        navigate('/create-ticket');
+      }
+    };
+    
+    loadTicketInfo();
+  }, [location, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -122,14 +103,9 @@ const Satisfaction = () => {
       return;
     }
     
-    if (questions.q1 === 0 || questions.q2 === 0 || questions.q3 === 0 || questions.q4 === 0 || questions.q5 === 0) {
-      alert('Please answer all questions');
-      return;
-    }
-
     setLoading(true);
     setError('');
-
+    
     try {
       if (!ticketId) {
         alert('No ticket ID found. Please create a ticket first.');
@@ -137,88 +113,74 @@ const Satisfaction = () => {
         return;
       }
       
-      const response = await surveyService.submitSurvey(
-        ticketId,
-        rating,
-        comments
-      );
-
+      const response = await surveyService.submitSurvey(ticketId, rating, comments);
+      
       if (response.success) {
         setSubmitted(true);
-        // Clear completed ticket data
         localStorage.removeItem('completedTicketData');
+        localStorage.removeItem('completedTicket');
+        localStorage.removeItem('currentTicket');
       } else {
         setError(response.error || 'Failed to submit survey');
       }
     } catch (err) {
-      console.error('Error submitting survey:', err);
-      setError('Error submitting survey. Please try again.');
+      setError('Error submitting survey: ' + err.message);
     } finally {
       setLoading(false);
     }
   };
 
-  const StarRating = ({ value, onChange, label, description }) => {
-    const [localHover, setLocalHover] = useState(0);
-    
-    return (
-      <div className="star-rating-container">
-        <p className="rating-question">{label}</p>
-        <div className="stars-container-small">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <span
-              key={star}
-              className={`star-small ${star <= (localHover || value) ? 'filled' : ''}`}
-              onClick={() => onChange(star)}
-              onMouseEnter={() => setLocalHover(star)}
-              onMouseLeave={() => setLocalHover(0)}
-            >
-              ★
-            </span>
-          ))}
-        </div>
-        <p className="rating-description-small">{description}</p>
+  const StarRating = ({ value, setValue, label }) => (
+    <div className="rating-question-item">
+      <p className="rating-question-label">{label}</p>
+      <div className="stars-container">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <span 
+            key={star} 
+            className={`star ${star <= (value || 0) ? 'filled' : ''}`} 
+            onClick={() => setValue(star)} 
+            onMouseEnter={() => setHover(star)} 
+            onMouseLeave={() => setHover(0)}
+          >
+            ★
+          </span>
+        ))}
       </div>
-    );
-  };
+    </div>
+  );
+
+  const YesNoQuestion = ({ value, setValue, label }) => (
+    <div className="yesno-question-item">
+      <p className="rating-question-label">{label}</p>
+      <div className="yesno-buttons">
+        <button 
+          type="button"
+          className={`yesno-btn ${value === true ? 'yes-active' : ''}`}
+          onClick={() => setValue(true)}
+        >
+          ✅ Yes
+        </button>
+        <button 
+          type="button"
+          className={`yesno-btn ${value === false ? 'no-active' : ''}`}
+          onClick={() => setValue(false)}
+        >
+          ❌ No
+        </button>
+      </div>
+    </div>
+  );
 
   if (submitted) {
     return (
-      <div className={`satisfaction-page ${darkMode ? 'dark' : ''}`}>
-        <nav className="satisfaction-navbar">
-          <div className="nav-left">
-            <img src={agbLogo} alt="AGB" className="nav-logo-img" />
-            <div className="brand-text">
-              <span className="nav-brand">QONNEXA</span>
-              <span className="nav-slogan">Smart Queue Management Platform</span>
-            </div>
-          </div>
-          <div className="nav-center">
-            <span className="datetime">
-              {formatDate(currentDateTime)} | {formatTime(currentDateTime)}
-            </span>
-          </div>
-          <div className="nav-right">
-            <button className="nav-item" onClick={() => handleNavigation('/')}>
-              <span className="nav-icon">🏠</span>
-              <span className="nav-label">Home</span>
-            </button>
-            <button className="dark-mode-btn" onClick={toggleDarkMode}>
-              {darkMode ? '☀️' : '🌙'}
-            </button>
-          </div>
-        </nav>
-        
+      <div className="satisfaction-page">
+        <Navbar />
         <div className="satisfaction-container">
           <div className="thank-you-card">
             <div className="thank-you-icon">🎉</div>
             <h2 className="thank-you-title">Thank you for your feedback!</h2>
-            <p className="thank-you-message">
-              Your response has been recorded and will help us improve our services.
-            </p>
-            <button className="thank-you-btn" onClick={() => navigate('/queue')}>
-              Return to Queue
-            </button>
+            <p className="thank-you-message">Your response has been recorded and will help us improve our services.</p>
+            <button className="thank-you-btn" onClick={() => navigate('/queue')}>Return to Queue</button>
           </div>
         </div>
       </div>
@@ -226,161 +188,73 @@ const Satisfaction = () => {
   }
 
   return (
-    <div className={`satisfaction-page ${darkMode ? 'dark' : ''}`}>
-      {/* Navbar */}
-      <nav className="satisfaction-navbar">
-        <div className="nav-left">
-          <img src={agbLogo} alt="AGB" className="nav-logo-img" />
-          <div className="brand-text">
-            <span className="nav-brand">QONNEXA</span>
-            <span className="nav-slogan">Smart Queue Management Platform</span>
-          </div>
-        </div>
-        
-        <div className="nav-center">
-          <span className="datetime">
-            {formatDate(currentDateTime)} | {formatTime(currentDateTime)}
-          </span>
-        </div>
-
-        <div className="nav-right">
-          <button className="nav-item" onClick={() => handleNavigation('/')}>
-            <span className="nav-icon">🏠</span>
-            <span className="nav-label">Home</span>
-          </button>
-          <button className="nav-item" onClick={() => handleNavigation('/queue')}>
-            <span className="nav-icon">📊</span>
-            <span className="nav-label">Tracking Queue</span>
-          </button>
-          <button className="nav-item" onClick={() => handleNavigation('/faq')}>
-            <span className="nav-icon">❓</span>
-            <span className="nav-label">FAQ</span>
-          </button>
-          <button className="nav-item" onClick={() => handleNavigation('/support')}>
-            <span className="nav-icon">💬</span>
-            <span className="nav-label">Chatbot</span>
-          </button>
-          <button className="nav-item active">
-            <span className="nav-icon">⭐</span>
-            <span className="nav-label">Satisfaction</span>
-          </button>
-          <button className="dark-mode-btn" onClick={toggleDarkMode}>
-            {darkMode ? '☀️' : '🌙'}
-          </button>
-          <button className="mobile-menu-btn" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
-            ☰
-          </button>
-        </div>
-      </nav>
-
-      {/* Mobile Menu */}
-      <div className={`mobile-menu ${mobileMenuOpen ? 'open' : ''}`}>
-        <button className="mobile-nav-item" onClick={() => handleNavigation('/')}>🏠 Home</button>
-        <button className="mobile-nav-item" onClick={() => handleNavigation('/queue')}>📊 Tracking Queue</button>
-        <button className="mobile-nav-item" onClick={() => handleNavigation('/faq')}>❓ FAQ</button>
-        <button className="mobile-nav-item" onClick={() => handleNavigation('/support')}>💬 Chatbot</button>
-        <button className="mobile-nav-item active">⭐ Satisfaction</button>
-      </div>
-
+    <div className="satisfaction-page">
+      <Navbar />
       <div className="satisfaction-container">
-        {/* Ticket Info - Shows actual ticket number */}
         <div className="ticket-info-simple">
           <span className="ticket-label-simple">Ticket</span>
           <span className="ticket-number-simple">{ticketNumber}</span>
+          <span className="ticket-service-simple">{ticketServiceName}</span>
         </div>
-
+        
         <h1 className="satisfaction-title">How was your experience?</h1>
         <p className="satisfaction-subtitle">Your feedback helps us serve you better</p>
-
-        {error && (
-          <div className="error-message">{error}</div>
-        )}
-
+        
+        {error && <div className="error-message">{error}</div>}
+        
         <form onSubmit={handleSubmit} className="satisfaction-form">
-          {/* Overall Rating */}
-          <div className="rating-section">
-            <label className="section-label">Rate your experience</label>
-            <div className="stars-container">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <span
-                  key={star}
-                  className={`star ${star <= (hover || rating) ? 'filled' : ''}`}
-                  onClick={() => setRating(star)}
-                  onMouseEnter={() => setHover(star)}
-                  onMouseLeave={() => setHover(0)}
-                >
-                  ★
-                </span>
-              ))}
+          {/* Question 1: Overall satisfaction */}
+          <StarRating value={rating} setValue={setRating} label="How satisfied are you with your visit today?" />
+          
+          {/* Question 2: Waiting time acceptable? */}
+          <YesNoQuestion value={waitingAcceptable} setValue={setWaitingAcceptable} label="Was the waiting time acceptable?" />
+          
+          {waitingAcceptable === false && (
+            <div className="comment-field">
+              <textarea
+                className="comments-input-small"
+                placeholder="Please tell us more about the waiting time..."
+                value={waitingComment}
+                onChange={(e) => setWaitingComment(e.target.value)}
+                rows="2"
+              />
             </div>
-            <p className="rating-text">
-              {rating === 0 && "Tap to rate"}
-              {rating === 1 && "Poor"}
-              {rating === 2 && "Fair"}
-              {rating === 3 && "Good"}
-              {rating === 4 && "Very Good"}
-              {rating === 5 && "Excellent"}
-            </p>
-          </div>
-
-          {/* Questions Section */}
-          <div className="questions-section">
-            <h3>Rate Your Experience</h3>
-            
-            <StarRating
-              value={questions.q1}
-              onChange={(val) => handleQuestionChange('q1', val)}
-              label="1. Platform usability"
-              description="How easy was it to use the platform (creating or tracking a ticket)?"
-            />
-            
-            <StarRating
-              value={questions.q2}
-              onChange={(val) => handleQuestionChange('q2', val)}
-              label="2. Service selection"
-              description="How satisfied are you with the process of selecting the service you needed?"
-            />
-            
-            <StarRating
-              value={questions.q3}
-              onChange={(val) => handleQuestionChange('q3', val)}
-              label="3. Waiting experience"
-              description="How satisfied are you with your overall waiting experience?"
-            />
-            
-            <StarRating
-              value={questions.q4}
-              onChange={(val) => handleQuestionChange('q4', val)}
-              label="4. Employee interaction"
-              description="How would you rate the way employees treated you during your visit?"
-            />
-            
-            <StarRating
-              value={questions.q5}
-              onChange={(val) => handleQuestionChange('q5', val)}
-              label="5. Overall satisfaction"
-              description="How satisfied are you with the services provided today?"
-            />
-          </div>
-
-          {/* Comments Section */}
-          <div className="comments-section">
-            <label className="comments-label">Your feedback</label>
+          )}
+          
+          {/* Question 3: Service Quality */}
+          <StarRating value={serviceQuality} setValue={setServiceQuality} label="How would you rate the professionalism of the staff?" />
+          
+          {/* Question 4: Clarity of Information */}
+          <YesNoQuestion value={clarityInfo} setValue={setClarityInfo} label="Did you find the information on the platform (procedures, FAQ) helpful?" />
+          
+          {/* Question 5: Ease of Use */}
+          <StarRating value={easeOfUse} setValue={setEaseOfUse} label="Was the ticketing and tracking system easy to use?" />
+          
+          {/* Question 6: Improvement suggestions */}
+          <div className="improvement-section">
+            <p className="rating-question-label">What could we improve to make your experience better?</p>
             <textarea
               className="comments-input"
-              placeholder="Tell us about your experience..."
-              value={comments}
-              onChange={(e) => setComments(e.target.value)}
-              rows="4"
+              placeholder="Share your suggestions..."
+              value={improvement}
+              onChange={(e) => setImprovement(e.target.value)}
+              rows="3"
             />
           </div>
-
-          {/* Submit Button */}
-          <button 
-            type="submit" 
-            className="submit-btn"
-            disabled={loading}
-          >
+          
+          {/* Additional comments */}
+          <div className="comments-section">
+            <label className="comments-label">Additional comments</label>
+            <textarea 
+              className="comments-input" 
+              placeholder="Tell us about your experience..." 
+              value={comments} 
+              onChange={(e) => setComments(e.target.value)} 
+              rows="4" 
+            />
+          </div>
+          
+          <button type="submit" className="submit-btn" disabled={loading}>
             {loading ? 'Submitting...' : 'Submit Feedback'}
           </button>
         </form>
