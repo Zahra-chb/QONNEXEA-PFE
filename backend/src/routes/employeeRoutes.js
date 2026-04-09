@@ -10,6 +10,8 @@ router.use(requireEmployee);
 // Employee dashboard
 router.get('/dashboard', employeeController.getDashboard);
 
+router.get('/my-counter', employeeController.getMyCounter);
+
 // Ticket operations
 router.post('/call-next', employeeController.callNextTicket);
 router.post('/start-serving', employeeController.startServing);

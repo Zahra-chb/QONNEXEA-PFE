@@ -59,15 +59,15 @@ class QRService {
   }
   
   getCurrentQRUrl() {
-  const token = this.getCurrentToken();
-  // Use your network IP address directly
-  const networkIP = '10.137.57.243'; // ← YOUR IP ADDRESS
-  const port = '3000';
-  
-  console.log('Generating QR URL with IP:', networkIP, 'token:', token);
-  
-  return `http://${networkIP}:${port}/qonnexea?token=${token}`;
-}
+    const token = this.getCurrentToken();
+    // Use dynamic hostname instead of hardcoded IP
+    const hostname = this.getCurrentHost();
+    const port = '3000';
+    
+    console.log('Generating QR URL with hostname:', hostname, 'token:', token);
+    
+    return `http://${hostname}:${port}/qonnexea?token=${token}`;
+  }
   
   validateToken(token) {
     const savedToken = localStorage.getItem('qr_token');

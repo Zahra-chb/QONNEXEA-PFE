@@ -385,6 +385,49 @@ const employeeController = {
         error: error.message
       });
     }
+  },
+
+  // ✅ ADD THIS FUNCTION INSIDE THE OBJECT (before the closing brace)
+  async getMyCounter(req, res) {
+    try {
+      const employeeId = req.user.id;
+      
+      console.log('🔍 Looking for counter with employee_id:', employeeId);
+      
+      const counter = await Counter.findOne({
+        where: { employee_id: employeeId },
+        attributes: ['id', 'number', 'name', 'status', 'current_ticket_id', 'services', 'location']
+      });
+      
+      if (!counter) {
+        return res.status(404).json({
+          success: false,
+          error: 'No counter assigned to you'
+        });
+      }
+      
+      console.log('✅ Found counter:', counter.number);
+      
+      res.json({
+        success: true,
+        counter: {
+          id: counter.id,
+          number: counter.number,
+          name: counter.name,
+          status: counter.status,
+          current_ticket_id: counter.current_ticket_id,
+          services: counter.services,
+          location: counter.location
+        }
+      });
+      
+    } catch (error) {
+      console.error('Error getting employee counter:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message
+      });
+    }
   }
 };
 

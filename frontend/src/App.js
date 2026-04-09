@@ -129,18 +129,18 @@ function App() {
                     {/* ===== ADMIN (Counter Manager) ===== */}
           <Route path="/admin-login" element={<AdminLogin />} />
           <Route
-            path="/admin"
-            element={
-              adminUser ? (
-                <CounterAdminDashboard
-                  admin={adminUser}
-                  onLogout={handleLogout}
-                />
-              ) : (
-                <Navigate to="/admin-login" replace />
-              )
-            }
-          />
+  path="/admin"
+  element={
+    adminUser ? (
+      <CounterAdminDashboard
+        admin={adminUser}
+        onLogout={handleLogout}
+      />
+    ) : (
+      <Navigate to="/admin-login" replace />
+    )
+  }
+/>
 
           {/* ===== SUPER ADMIN ===== */}
           <Route path="/superadmin-login" element={<SuperAdminLogin />} />

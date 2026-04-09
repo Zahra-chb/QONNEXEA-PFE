@@ -1,16 +1,16 @@
-// frontend/src/pages/VipDashboard.jsx - Updated for real-time updates
+// frontend/src/pages/VipDashboard.jsx
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { API_URL } from '../config';
 
-const getServiceFullName = (code) => {
+const getServiceDisplayName = (code) => {
   const names = {
     'A': 'Account Opening',
-    'C': 'Complaint',
+    'W': 'Withdrawal',
     'D': 'Deposit',
     'L': 'Loan',
-    'W': 'Withdrawal',
+    'C': 'Complaint',
     'XCH': 'Currency Exchange'
   };
   return names[code] || code;
@@ -25,8 +25,9 @@ const VipDashboard = ({ user, onLogout }) => {
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [connected, setConnected] = useState(false);
   const [socket, setSocket] = useState(null);
+  const [connected, setConnected] = useState(false);
+  const notificationPanelRef = useRef(null);
   
   // Appointments organized by status
   const [clientAppointments, setClientAppointments] = useState({
@@ -47,62 +48,67 @@ const VipDashboard = ({ user, onLogout }) => {
   
   const getToken = () => localStorage.getItem('token') || localStorage.getItem('auth_token');
   
+  // Add animation styles
+  useEffect(() => {
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes pulse {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.2); }
+        100% { transform: scale(1); }
+      }
+    `;
+    document.head.appendChild(style);
+    return () => document.head.removeChild(style);
+  }, []);
+  
+  // Refresh all appointments function
+  const refreshAppointments = useCallback(async () => {
+    try {
+      const token = getToken();
+      console.log('🔄 Refreshing VIP appointments...');
+      
+      const response = await fetch(`${API_URL}/api/vip/appointments`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await response.json();
+      
+      if (data.success) {
+        const allAppointments = data.appointments || [];
+        console.log(`📊 Appointments loaded: ${allAppointments.length} total`);
+        
+        // Filter appointments by status
+        const waiting = allAppointments.filter(apt => 
+          apt.confirmation_status === 'pending' && apt.status !== 'cancelled'
+        );
+        const accepted = allAppointments.filter(apt => 
+          apt.confirmation_status === 'confirmed' && apt.status !== 'cancelled'
+        );
+        const cancelled = allAppointments.filter(apt => 
+          apt.confirmation_status === 'cancelled' || apt.status === 'cancelled'
+        );
+        
+        setClientAppointments({ waiting, accepted, cancelled });
+        
+        // Save to localStorage
+        localStorage.setItem('vip_appointments', JSON.stringify(allAppointments));
+      }
+    } catch (err) {
+      console.error('Error fetching appointments:', err);
+    }
+  }, []);
+  
   // Format datetime
   const formatDateTimeFrench = (dateString) => {
     if (!dateString) return '';
     const date = new Date(dateString);
+    if (isNaN(date.getTime())) return 'Date invalide';
     return date.toLocaleDateString('fr-FR', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric'
-    }) + ' at ' + date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    }) + ' à ' + date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   };
-  
-  // Fetch client appointments
- const fetchClientAppointments = useCallback(async () => {
-  try {
-    const token = getToken();
-    console.log('🔑 Fetching appointments...');
-    
-    const response = await fetch(`${API_URL}/api/vip/appointments`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    });
-    const data = await response.json();
-    console.log('📥 Appointments response:', data);
-    
-    if (data.success) {
-      const allAppointments = data.appointments || [];
-      
-      // Sauvegarde dans localStorage
-      localStorage.setItem('vip_appointments', JSON.stringify(allAppointments));
-      localStorage.setItem('vip_appointments_last_update', new Date().toISOString());
-      
-      const waiting = allAppointments.filter(apt => apt.confirmation_status === 'pending');
-      const accepted = allAppointments.filter(apt => apt.confirmation_status === 'confirmed');
-      const cancelled = allAppointments.filter(apt => apt.confirmation_status === 'cancelled');
-      
-      console.log(`✅ Waiting: ${waiting.length}, Accepted: ${accepted.length}, Cancelled: ${cancelled.length}`);
-      
-      setClientAppointments({ waiting, accepted, cancelled });
-    }
-  } catch (err) {
-    console.error('Error fetching appointments:', err);
-    
-    // En cas d'erreur, charge depuis localStorage
-    const saved = localStorage.getItem('vip_appointments');
-    if (saved) {
-      try {
-        const allAppointments = JSON.parse(saved);
-        setClientAppointments({
-          waiting: allAppointments.filter(apt => apt.confirmation_status === 'pending'),
-          accepted: allAppointments.filter(apt => apt.confirmation_status === 'confirmed'),
-          cancelled: allAppointments.filter(apt => apt.confirmation_status === 'cancelled')
-        });
-        console.log('📦 Loaded from localStorage');
-      } catch(e) {}
-    }
-  }
-}, []);
   
   // Load services
   const loadServices = useCallback(async () => {
@@ -120,36 +126,51 @@ const VipDashboard = ({ user, onLogout }) => {
   }, []);
   
   // Load notifications
-  const loadNotifications = useCallback(async () => {
-    try {
-      const token = getToken();
-      const response = await fetch(`${API_URL}/api/notifications?unreadOnly=true&_=${Date.now()}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = await response.json();
-      if (data.success) {
-        setNotifications(data.notifications || []);
-        setUnreadCount(data.notifications?.length || 0);
-      }
-    } catch (err) {
-      console.error('Error loading notifications:', err);
+ const loadNotifications = useCallback(async () => {
+  try {
+    const token = getToken();
+    const response = await fetch(`${API_URL}/api/notifications`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    const data = await response.json();
+    
+    if (data.success) {
+      setNotifications(data.notifications || []);
+      // ✅ FIX: Count notifications with status 'pending' as unread
+      const unread = (data.notifications || []).filter(n => n.status === 'pending' || n.is_read === false).length;
+      setUnreadCount(unread);
+      console.log(`📊 Loaded ${data.notifications?.length} notifications, ${unread} unread`);
     }
-  }, []);
+  } catch (err) {
+    console.error('Error loading notifications:', err);
+  }
+}, []);
   
   // Mark notification as read
-  const markAsRead = async (id) => {
-    try {
-      const token = getToken();
-      await fetch(`${API_URL}/api/notifications/${id}/read`, {
-        method: 'PUT',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      setNotifications(prev => prev.filter(n => n.id !== id));
-      setUnreadCount(prev => prev - 1);
-    } catch (err) {
-      console.error('Error marking as read:', err);
-    }
-  };
+const markAsRead = async (id) => {
+  try {
+    const token = getToken();
+    await fetch(`${API_URL}/api/notifications/${id}/read`, {
+      method: 'PUT',
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    
+    setNotifications(prev => {
+      const notification = prev.find(n => n.id === id);
+      const wasUnread = notification && (notification.status === 'pending' || !notification.is_read);
+      
+      if (wasUnread) {
+        setUnreadCount(prevCount => Math.max(0, prevCount - 1));
+      }
+      
+      return prev.map(n => 
+        n.id === id ? { ...n, status: 'read', is_read: true } : n
+      );
+    });
+  } catch (err) {
+    console.error('Error marking as read:', err);
+  }
+};
   
   // Clear all notifications
   const clearAllNotifications = async () => {
@@ -172,23 +193,43 @@ const VipDashboard = ({ user, onLogout }) => {
   const loadBookedSlots = async (date, serviceId) => {
     try {
       const token = getToken();
+      console.log(`🔍 Checking booked slots for date: ${date}, serviceId: ${serviceId}`);
+      
       const response = await fetch(
         `${API_URL}/api/vip/available-slots?date=${date}&serviceId=${serviceId}`,
         { headers: { 'Authorization': `Bearer ${token}` } }
       );
       const data = await response.json();
+      console.log('📊 Booked slots response:', data);
+      
       if (data.success) {
-        setBookedSlots(data.bookedSlots || []);
+        const normalizedBookedSlots = (data.bookedSlots || []).map(slot => slot.substring(0, 5));
+        setBookedSlots(normalizedBookedSlots);
+        console.log('🚫 Booked slots:', normalizedBookedSlots);
       }
     } catch (err) {
       console.error('Error loading slots:', err);
     }
   };
   
+  // Load booked slots when date or service changes
+  useEffect(() => {
+    if (formData.date && formData.serviceId) {
+      console.log('📅 Date or service changed, loading available slots...');
+      loadBookedSlots(formData.date, formData.serviceId);
+      setFormData(prev => ({ ...prev, time: '' }));
+    }
+  }, [formData.date, formData.serviceId]);
+  
   // Setup WebSocket for real-time updates
   useEffect(() => {
     const token = getToken();
-    if (!token) return;
+    if (!token) {
+      console.log('No token, skipping WebSocket connection');
+      return;
+    }
+    
+    console.log('🔌 Connecting to WebSocket...');
     
     const newSocket = io(API_URL, {
       transports: ['websocket', 'polling'],
@@ -196,111 +237,59 @@ const VipDashboard = ({ user, onLogout }) => {
       auth: { token }
     });
     
-    // Dans le useEffect du WebSocket, ajoute ces listeners:
+    newSocket.on('connect', () => {
+      console.log('✅ VIP WebSocket connected');
+      setConnected(true);
+      if (user?.id) {
+        newSocket.emit('join', user.id);
+        newSocket.emit('track-appointments', user.id);
+        console.log(`📡 Joined rooms for user: ${user.id}`);
+      }
+    });
 
-newSocket.on('connect', () => {
-  console.log('✅ VIP WebSocket connected');
-  setConnected(true);
-  
-  // Rejoindre la room des appointments pour ce user
-  if (user?.id) {
-    newSocket.emit('track-appointments', user.id);
-  }
-});
-
-// Écouter les mises à jour des appointments
-newSocket.on('appointment_updated', (data) => {
-  console.log('📢 Appointment updated:', data);
-  fetchClientAppointments();
-  loadNotifications();
-});
-
-// Écouter les nouveaux appointments créés
-newSocket.on('appointment_created', () => {
-  console.log('📢 New appointment created');
-  fetchClientAppointments();
-});
-
-// Écouter les notifications
-newSocket.on(`notification_${user?.id}`, (notification) => {
-  console.log('📢 New notification:', notification);
-  setNotifications(prev => [notification, ...prev]);
-  setUnreadCount(prev => prev + 1);
-  
-  // Rafraîchir les appointments aussi
-  fetchClientAppointments();
-});
-    
     newSocket.on('disconnect', () => {
       console.log('🔴 VIP WebSocket disconnected');
       setConnected(false);
     });
     
-    // Listen for appointment updates specific to this client
-    newSocket.on(`appointment_${user?.id}`, (data) => {
-      console.log('📢 Your appointment was updated:', data);
-      fetchClientAppointments();
-      
-      // Show notification popup
-      if (data.action === 'confirmed') {
-        alert(`✅ Your appointment for ${data.appointment?.service_name || 'service'} has been ACCEPTED!`);
-      } else if (data.action === 'cancelled') {
-        alert(`❌ Your appointment for ${data.appointment?.service_name || 'service'} has been CANCELLED. Reason: ${data.appointment?.cancellation_reason || 'No reason provided'}`);
-      }
-    });
-    
-    // Listen for general appointment updates
-    newSocket.on('appointment_updated', (data) => {
-      console.log('📢 Appointment updated:', data);
-      fetchClientAppointments();
-    });
-    
     // Listen for new notifications
-    newSocket.on(`notification_${user?.id}`, (notification) => {
-      console.log('📢 New notification:', notification);
+    newSocket.on('new_notification', (notification) => {
+      console.log('🔔 NEW NOTIFICATION!', notification);
       setNotifications(prev => [notification, ...prev]);
       setUnreadCount(prev => prev + 1);
-      
-      // Show browser notification
-      if (Notification.permission === 'granted') {
-        new Notification(notification.title, {
-          body: notification.message,
-          icon: '/vip-icon.png'
-        });
-      } else if (Notification.permission !== 'denied') {
-        Notification.requestPermission();
-      }
+      refreshAppointments();
+    });
+    
+    // Listen for appointment updates
+    newSocket.on('appointment_confirmed', (data) => {
+      console.log('📢 Appointment confirmed:', data);
+      refreshAppointments();
+    });
+    
+    newSocket.on('appointment_cancelled', (data) => {
+      console.log('📢 Appointment cancelled:', data);
+      refreshAppointments();
+    });
+    
+    newSocket.on('appointment_updated', (data) => {
+      console.log('📢 Appointment updated:', data);
+      refreshAppointments();
     });
     
     setSocket(newSocket);
     
     return () => {
+      console.log('🔌 Disconnecting WebSocket...');
       if (newSocket) newSocket.disconnect();
     };
-  }, [user?.id, fetchClientAppointments]);
+  }, [user?.id, refreshAppointments]);
   
   // Initial data load
   useEffect(() => {
-    fetchClientAppointments();
+    refreshAppointments();
     loadServices();
     loadNotifications();
-    
-    const interval = setInterval(() => {
-      if (!connected) {
-        fetchClientAppointments();
-        loadNotifications();
-      }
-    }, 30000);
-    
-    return () => clearInterval(interval);
-  }, [fetchClientAppointments, loadServices, loadNotifications, connected]);
-  
-  // Load booked slots when date or service changes
-  useEffect(() => {
-    if (formData.date && formData.serviceId) {
-      loadBookedSlots(formData.date, formData.serviceId);
-    }
-  }, [formData.date, formData.serviceId]);
+  }, [refreshAppointments, loadServices, loadNotifications]);
   
   const branches = ['Algiers Main', 'Chéraga', 'Dely Ibrahim', 'Hydra', 'Bab Ezzouar'];
   const timeSlots = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30'];
@@ -320,17 +309,18 @@ newSocket.on(`notification_${user?.id}`, (notification) => {
       const appointmentDateTime = `${formData.date}T${formData.time}:00`;
       
       const response = await fetch(`${API_URL}/api/vip/appointment/create`, {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'Authorization': `Bearer ${token}`
-  },
-  body: JSON.stringify({
-    serviceId: formData.serviceId,
-    scheduledTime: appointmentDateTime,
-    notes: formData.notes
-  })
-});
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          serviceId: formData.serviceId,
+          scheduledTime: appointmentDateTime,
+          notes: formData.notes
+        })
+      });
+      
       const data = await response.json();
       
       if (data.success) {
@@ -344,7 +334,7 @@ newSocket.on(`notification_${user?.id}`, (notification) => {
           branch: 'Algiers Main',
           notes: ''
         });
-        fetchClientAppointments();
+        await refreshAppointments();
       } else {
         setError(data.error || 'Failed to book appointment');
       }
@@ -363,74 +353,79 @@ newSocket.on(`notification_${user?.id}`, (notification) => {
   
   // Notification Bell Component
   const NotificationBell = () => (
-    <div style={{ position: 'relative', display: 'inline-block' }}>
+    <div style={{ position: 'relative', display: 'inline-block' }} ref={notificationPanelRef}>
       <button
         onClick={() => setShowNotifications(!showNotifications)}
         style={{
           background: 'transparent',
           border: 'none',
-          fontSize: '24px',
+          fontSize: '28px',
           cursor: 'pointer',
           position: 'relative',
-          marginRight: '15px'
+          marginRight: '15px',
+          padding: '5px'
         }}
       >
         🔔
         {unreadCount > 0 && (
           <span style={{
             position: 'absolute',
-            top: '-5px',
-            right: '-5px',
+            top: '-8px',
+            right: '-8px',
             background: '#D71920',
             color: 'white',
             borderRadius: '50%',
-            padding: '2px 6px',
-            fontSize: '12px',
-            minWidth: '18px',
-            textAlign: 'center'
+            width: '20px',
+            height: '20px',
+            fontSize: '11px',
+            fontWeight: 'bold',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            border: '2px solid white'
           }}>
             {unreadCount}
           </span>
         )}
       </button>
       
+      {/* Notification Panel */}
       {showNotifications && (
         <div style={{
           position: 'absolute',
-          top: '40px',
+          top: '45px',
           right: '0',
-          width: '380px',
-          maxHeight: '500px',
+          width: '350px',
+          maxHeight: '400px',
           overflowY: 'auto',
           background: 'white',
-          borderRadius: '12px',
-          boxShadow: '0 5px 20px rgba(0,0,0,0.2)',
+          borderRadius: '10px',
+          boxShadow: '0 5px 15px rgba(0,0,0,0.2)',
           zIndex: 1000,
-          padding: '0'
+          border: '1px solid #ddd'
         }}>
           <div style={{ 
-            display: 'flex', 
-            justifyContent: 'space-between', 
-            alignItems: 'center',
-            padding: '15px 20px',
-            borderBottom: '1px solid #E0E0E0',
+            padding: '12px 15px',
+            borderBottom: '1px solid #ddd',
             background: '#0B2E59',
             color: 'white',
-            borderRadius: '12px 12px 0 0'
+            borderRadius: '10px 10px 0 0',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
           }}>
-            <h3 style={{ margin: 0, fontSize: '16px' }}>🔔 Notifications</h3>
-            {unreadCount > 0 && (
+            <span>🔔 Notifications ({unreadCount} new)</span>
+            {notifications.length > 0 && (
               <button
                 onClick={clearAllNotifications}
                 style={{ 
                   background: '#D71920', 
                   color: 'white', 
                   border: 'none', 
-                  borderRadius: '20px',
-                  padding: '5px 12px',
+                  borderRadius: '5px',
+                  padding: '3px 10px',
                   cursor: 'pointer',
-                  fontSize: '12px',
-                  fontWeight: '500'
+                  fontSize: '11px'
                 }}
               >
                 Clear All
@@ -438,56 +433,42 @@ newSocket.on(`notification_${user?.id}`, (notification) => {
             )}
           </div>
           
-          <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
-            {notifications.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '40px', color: '#999' }}>
-                <span style={{ fontSize: '32px' }}>✨</span>
-                <p style={{ marginTop: '10px' }}>All caught up!</p>
-                <p style={{ fontSize: '12px', color: '#bbb' }}>No new notifications</p>
+          {notifications.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '40px', color: '#999' }}>
+              No notifications
+            </div>
+          ) : (
+            notifications.map(notif => (
+              <div
+                key={notif.id}
+                onClick={() => markAsRead(notif.id)}
+                style={{
+                  padding: '12px 15px',
+                  borderBottom: '1px solid #eee',
+                  background: notif.is_read ? 'white' : '#FFF3CD',
+                  cursor: 'pointer'
+                }}
+              >
+                <p style={{ margin: '0 0 5px 0', fontSize: '13px', color: '#333' }}>
+                  {notif.message}
+                </p>
+                <p style={{ margin: '0', fontSize: '10px', color: '#999' }}>
+                  {new Date(notif.createdAt).toLocaleString()}
+                </p>
               </div>
-            ) : (
-              notifications.map(notif => (
-                <div
-                  key={notif.id}
-                  onClick={() => markAsRead(notif.id)}
-                  style={{
-                    padding: '15px 20px',
-                    margin: '0',
-                    borderBottom: '1px solid #F0F0F0',
-                    background: '#E8F0FE',
-                    borderLeft: '3px solid #0B2E59',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s'
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = '#dfebf9'}
-                  onMouseLeave={(e) => e.currentTarget.style.background = '#E8F0FE'}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div style={{ flex: 1 }}>
-                      <p style={{ margin: '0 0 5px 0', fontWeight: '500', color: '#1e2a3e', fontSize: '14px', lineHeight: '1.4' }}>
-                        {notif.message}
-                      </p>
-                      <p style={{ margin: '0', fontSize: '11px', color: '#999' }}>
-                        {new Date(notif.createdAt).toLocaleString()}
-                      </p>
-                    </div>
-                    <span style={{ width: '8px', height: '8px', background: '#D71920', borderRadius: '50%', display: 'inline-block', marginLeft: '10px' }} />
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+            ))
+          )}
         </div>
       )}
     </div>
   );
   
-  // Render appointments with 3 clear sections
+  // Render appointments with 3 columns
   const renderAppointments = () => (
-    <div style={{ marginTop: '30px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '15px' }}>
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <h2 style={{ fontSize: '22px', color: '#0B2E59', fontWeight: 'bold' }}>📅 My VIP Appointments</h2>
-        <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
           <span style={{ 
             width: '10px', 
             height: '10px', 
@@ -495,209 +476,232 @@ newSocket.on(`notification_${user?.id}`, (notification) => {
             background: connected ? '#28a745' : '#dc3545',
             display: 'inline-block'
           }} />
-          <span style={{ fontSize: '12px', color: connected ? '#28a745' : '#999' }}>
-            {connected ? '● LIVE' : '○ OFFLINE'}
-          </span>
-          <button 
-            onClick={() => { fetchClientAppointments(); loadNotifications(); }}
-            style={{ background: '#0B2E59', color: 'white', padding: '8px 16px', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '13px' }}
-          >
-            🔄 Refresh
-          </button>
           <button 
             onClick={() => setShowAppointmentForm(true)}
-            style={{ background: '#D71920', color: 'white', padding: '8px 16px', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold' }}
+            style={{ background: '#D71920', color: 'white', padding: '10px 20px', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '14px', fontWeight: 'bold' }}
           >
             + New Appointment
           </button>
         </div>
       </div>
       
-      {/* Section 1: WAITING */}
-      <div style={{ marginBottom: '30px' }}>
-        <h3 style={{ 
-          fontSize: '18px', 
-          marginBottom: '16px', 
-          color: '#FFA500',
-          borderLeft: '4px solid #FFA500',
-          paddingLeft: '12px'
-        }}>
-          ⏳ Waiting for confirmation ({clientAppointments.waiting.length})
-        </h3>
+      {/* 3 COLUMNS SIDE BY SIDE */}
+      <div style={{ 
+        display: 'grid', 
+        gridTemplateColumns: 'repeat(3, 1fr)', 
+        gap: '24px',
+        alignItems: 'start'
+      }}>
         
-        {clientAppointments.waiting.length === 0 ? (
-          <div style={{ background: '#f8f9fa', padding: '30px', textAlign: 'center', borderRadius: '12px', color: '#999' }}>
-            No waiting appointments
-          </div>
-        ) : (
-          clientAppointments.waiting.map(apt => (
-            <div key={apt.id} style={{ 
-              background: '#FFF8E7', 
-              padding: '16px', 
-              borderRadius: '12px', 
-              marginBottom: '12px',
-              borderLeft: '4px solid #FFA500'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px', flexWrap: 'wrap' }}>
-                <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 'bold', color: '#0B2E59' }}>
-                  {apt.service?.name || getServiceFullName(apt.service?.code) || getServiceName(apt.service_id)}
-                </h4>
-                <span style={{ background: '#D71920', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold' }}>VIP</span>
-                <span style={{ background: '#FFA500', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '11px' }}>Pending</span>
-              </div>
-              <p style={{ margin: '5px 0', color: '#666', fontSize: '14px' }}>
-                <strong>Date:</strong> {formatDateTimeFrench(apt.scheduled_time)}
-              </p>
-              {apt.notes && (
-                <p style={{ margin: '5px 0', fontSize: '12px', color: '#666', fontStyle: 'italic' }}>
-                  <strong>Notes:</strong> {apt.notes}
-                </p>
-              )}
-              <p style={{ margin: '5px 0', fontSize: '12px', color: '#FFA500' }}>
-                ⏳ Waiting for admin confirmation...
-              </p>
-            </div>
-          ))
-        )}
-      </div>
-      
-      {/* Section 2: ACCEPTED */}
-      <div style={{ marginBottom: '30px' }}>
-        <h3 style={{ 
-          fontSize: '18px', 
-          marginBottom: '16px', 
-          color: '#28a745',
-          borderLeft: '4px solid #28a745',
-          paddingLeft: '12px'
+        {/* COLUMN 1: WAITING */}
+        <div style={{ 
+          background: '#fff8f0', 
+          borderRadius: '16px', 
+          padding: '20px',
+          border: '1px solid #FFA500',
+          minHeight: '400px'
         }}>
-          ✅ Accepted ({clientAppointments.accepted.length})
-        </h3>
-        
-        {clientAppointments.accepted.length === 0 ? (
-          <div style={{ background: '#f8f9fa', padding: '30px', textAlign: 'center', borderRadius: '12px', color: '#999' }}>
-            No accepted appointments
-          </div>
-        ) : (
-          clientAppointments.accepted.map(apt => (
-            <div key={apt.id} style={{ 
-              background: '#E8F5E9', 
-              padding: '16px', 
-              borderRadius: '12px', 
-              marginBottom: '12px',
-              borderLeft: '4px solid #28a745'
+          <div style={{ 
+            display: 'flex', 
+            justifyContent: 'space-between', 
+            alignItems: 'center', 
+            marginBottom: '20px',
+            paddingBottom: '12px',
+            borderBottom: '2px solid #FFA500'
+          }}>
+            <h3 style={{ fontSize: '20px', margin: 0, color: '#FFA500' }}>⏳ WAITING</h3>
+            <span style={{ 
+              background: '#FFA500', 
+              color: 'white', 
+              padding: '4px 12px', 
+              borderRadius: '20px', 
+              fontSize: '16px',
+              fontWeight: 'bold'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px', flexWrap: 'wrap' }}>
-                <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 'bold', color: '#0B2E59' }}>
-                  {apt.service?.name || getServiceFullName(apt.service?.code) || getServiceName(apt.service_id)}
-                </h4>
-                <span style={{ background: '#D71920', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold' }}>VIP</span>
-                <span style={{ background: '#28a745', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '11px' }}>Confirmed</span>
-              </div>
-              <p style={{ margin: '5px 0', color: '#666', fontSize: '14px' }}>
-                <strong>Date:</strong> {formatDateTimeFrench(apt.scheduled_time)}
-              </p>
-              {apt.advisor?.user && (
-                <p style={{ margin: '5px 0', color: '#0B2E59', fontSize: '13px' }}>
-                  <strong>Advisor:</strong> {apt.advisor.user.first_name} {apt.advisor.user.last_name}
-                </p>
-              )}
-              {apt.notes && (
-                <p style={{ margin: '5px 0', fontSize: '12px', color: '#666', fontStyle: 'italic' }}>
-                  <strong>Notes:</strong> {apt.notes}
-                </p>
-              )}
-              {apt.confirmed_at && (
-                <p style={{ margin: '5px 0', fontSize: '11px', color: '#28a745' }}>
-                  ✅ Confirmed on: {formatDateTimeFrench(apt.confirmed_at)}
-                </p>
-              )}
+              {clientAppointments.waiting.length}
+            </span>
+          </div>
+          
+          {clientAppointments.waiting.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '40px 20px', color: '#999' }}>
+              No waiting appointments
             </div>
-          ))
-        )}
-      </div>
-      
-      {/* Section 3: CANCELLED */}
-      <div>
-        <h3 style={{ 
-          fontSize: '18px', 
-          marginBottom: '16px', 
-          color: '#dc3545',
-          borderLeft: '4px solid #dc3545',
-          paddingLeft: '12px'
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {clientAppointments.waiting.map(apt => (
+                <div key={apt.id} style={{ background: 'white', borderRadius: '12px', padding: '16px', borderLeft: '4px solid #FFA500', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                    <h4 style={{ fontSize: '16px', color: '#0B2E59', margin: 0, fontWeight: 'bold' }}>
+                      {apt.service?.name || getServiceDisplayName(apt.service?.code) || getServiceName(apt.service_id)}
+                    </h4>
+                    <span style={{ background: '#D71920', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '10px', fontWeight: 'bold' }}>VIP</span>
+                  </div>
+                  <p style={{ margin: '6px 0', fontSize: '11px', color: '#999' }}>
+                    {formatDateTimeFrench(apt.scheduled_time)}
+                  </p>
+                  <p style={{ margin: '6px 0', fontSize: '11px', color: '#FFA500' }}>
+                    ⏳ Waiting for confirmation...
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        
+        {/* COLUMN 2: ACCEPTED */}
+        <div style={{ 
+          background: '#f0fff4', 
+          borderRadius: '16px', 
+          padding: '20px',
+          border: '1px solid #28a745',
+          minHeight: '400px'
         }}>
-          ❌ Cancelled ({clientAppointments.cancelled.length})
-        </h3>
-        
-        {clientAppointments.cancelled.length === 0 ? (
-          <div style={{ background: '#f8f9fa', padding: '30px', textAlign: 'center', borderRadius: '12px', color: '#999' }}>
-            No cancelled appointments
-          </div>
-        ) : (
-          clientAppointments.cancelled.map(apt => (
-            <div key={apt.id} style={{ 
-              background: '#FFEBEE', 
-              padding: '16px', 
-              borderRadius: '12px', 
-              marginBottom: '12px',
-              borderLeft: '4px solid #dc3545',
-              opacity: 0.8
+          <div style={{ 
+            display: 'flex', 
+            justifyContent: 'space-between', 
+            alignItems: 'center', 
+            marginBottom: '20px',
+            paddingBottom: '12px',
+            borderBottom: '2px solid #28a745'
+          }}>
+            <h3 style={{ fontSize: '20px', margin: 0, color: '#28a745' }}>✅ ACCEPTED</h3>
+            <span style={{ 
+              background: '#28a745', 
+              color: 'white', 
+              padding: '4px 12px', 
+              borderRadius: '20px', 
+              fontSize: '16px',
+              fontWeight: 'bold'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px', flexWrap: 'wrap' }}>
-                <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 'bold', color: '#0B2E59' }}>
-                  {apt.service?.name || getServiceFullName(apt.service?.code) || getServiceName(apt.service_id)}
-                </h4>
-                <span style={{ background: '#D71920', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold' }}>VIP</span>
-                <span style={{ background: '#dc3545', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '11px' }}>Cancelled</span>
-              </div>
-              <p style={{ margin: '5px 0', color: '#666', fontSize: '14px' }}>
-                <strong>Date:</strong> {formatDateTimeFrench(apt.scheduled_time)}
-              </p>
-              {apt.cancellation_reason && (
-                <p style={{ margin: '5px 0', color: '#dc3545', fontSize: '13px' }}>
-                  <strong>Reason:</strong> {apt.cancellation_reason}
-                </p>
-              )}
-              {apt.notes && (
-                <p style={{ margin: '5px 0', fontSize: '12px', color: '#666', fontStyle: 'italic' }}>
-                  <strong>Notes:</strong> {apt.notes}
-                </p>
-              )}
-              {apt.cancelled_at && (
-                <p style={{ margin: '5px 0', fontSize: '11px', color: '#dc3545' }}>
-                  ❌ Cancelled on: {formatDateTimeFrench(apt.cancelled_at)}
-                </p>
-              )}
+              {clientAppointments.accepted.length}
+            </span>
+          </div>
+          
+          {clientAppointments.accepted.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '40px 20px', color: '#999' }}>
+              No accepted appointments
             </div>
-          ))
-        )}
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {clientAppointments.accepted.map(apt => (
+                <div key={apt.id} style={{ background: 'white', borderRadius: '12px', padding: '16px', borderLeft: '4px solid #28a745', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                    <h4 style={{ fontSize: '16px', color: '#0B2E59', margin: 0, fontWeight: 'bold' }}>
+                      {apt.service?.name || getServiceDisplayName(apt.service?.code) || getServiceName(apt.service_id)}
+                    </h4>
+                    <span style={{ background: '#D71920', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '10px', fontWeight: 'bold' }}>VIP</span>
+                  </div>
+                  <p style={{ margin: '6px 0', fontSize: '11px', color: '#999' }}>
+                    {formatDateTimeFrench(apt.scheduled_time)}
+                  </p>
+                  {apt.advisor?.user && (
+                    <p style={{ margin: '6px 0', fontSize: '11px', color: '#0B2E59' }}>
+                      👨‍💼 Advisor: {apt.advisor.user.first_name} {apt.advisor.user.last_name}
+                    </p>
+                  )}
+                  {apt.confirmed_at && (
+                    <p style={{ margin: '6px 0', fontSize: '10px', color: '#28a745' }}>
+                      ✅ Confirmed: {new Date(apt.confirmed_at).toLocaleDateString()}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        
+        {/* COLUMN 3: CANCELLED */}
+        <div style={{ 
+          background: '#fff0f0', 
+          borderRadius: '16px', 
+          padding: '20px',
+          border: '1px solid #dc3545',
+          minHeight: '400px'
+        }}>
+          <div style={{ 
+            display: 'flex', 
+            justifyContent: 'space-between', 
+            alignItems: 'center', 
+            marginBottom: '20px',
+            paddingBottom: '12px',
+            borderBottom: '2px solid #dc3545'
+          }}>
+            <h3 style={{ fontSize: '20px', margin: 0, color: '#dc3545' }}>❌ CANCELLED</h3>
+            <span style={{ 
+              background: '#dc3545', 
+              color: 'white', 
+              padding: '4px 12px', 
+              borderRadius: '20px', 
+              fontSize: '16px',
+              fontWeight: 'bold'
+            }}>
+              {clientAppointments.cancelled.length}
+            </span>
+          </div>
+          
+          {clientAppointments.cancelled.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '40px 20px', color: '#999' }}>
+              No cancelled appointments
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {clientAppointments.cancelled.map(apt => (
+                <div key={apt.id} style={{ background: 'white', borderRadius: '12px', padding: '16px', borderLeft: '4px solid #dc3545', opacity: 0.8, boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                    <h4 style={{ fontSize: '16px', color: '#0B2E59', margin: 0, fontWeight: 'bold' }}>
+                      {apt.service?.name || getServiceDisplayName(apt.service?.code) || getServiceName(apt.service_id)}
+                    </h4>
+                    <span style={{ background: '#D71920', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '10px', fontWeight: 'bold' }}>VIP</span>
+                  </div>
+                  <p style={{ margin: '6px 0', fontSize: '11px', color: '#999' }}>
+                    {formatDateTimeFrench(apt.scheduled_time)}
+                  </p>
+                  {apt.cancellation_reason && (
+                    <p style={{ margin: '6px 0', fontSize: '11px', color: '#dc3545' }}>
+                      ❌ {apt.cancellation_reason}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
   
   // Appointment Form Modal
   const renderAppointmentForm = () => (
-    <div style={{ 
-      position: 'fixed', 
-      top: 0, 
-      left: 0, 
-      right: 0, 
-      bottom: 0, 
-      background: 'rgba(0,0,0,0.5)', 
-      display: 'flex', 
-      alignItems: 'center', 
-      justifyContent: 'center', 
-      zIndex: 1000 
-    }}>
-      <div style={{ 
-        background: 'white', 
-        borderRadius: '16px', 
-        padding: '32px', 
-        width: '90%', 
-        maxWidth: '600px', 
-        maxHeight: '90vh', 
-        overflow: 'auto',
-        boxShadow: '0 10px 40px rgba(0,0,0,0.2)'
-      }}>
+    <div 
+      style={{ 
+        position: 'fixed', 
+        top: 0, 
+        left: 0, 
+        right: 0, 
+        bottom: 0, 
+        background: 'rgba(0,0,0,0.5)', 
+        display: 'flex', 
+        alignItems: 'center', 
+        justifyContent: 'center', 
+        zIndex: 1000,
+        cursor: 'pointer'
+      }}
+      onClick={() => setShowAppointmentForm(false)}
+    >
+      <div 
+        style={{ 
+          background: 'white', 
+          borderRadius: '16px', 
+          padding: '32px', 
+          width: '90%', 
+          maxWidth: '600px', 
+          maxHeight: '90vh', 
+          overflow: 'auto',
+          boxShadow: '0 10px 40px rgba(0,0,0,0.2)',
+          cursor: 'default'
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
           <h2 style={{ fontSize: '24px', color: '#0B2E59', margin: 0, fontWeight: '600' }}>Schedule VIP Appointment</h2>
           <button onClick={() => setShowAppointmentForm(false)} style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer', color: '#666' }}>×</button>
@@ -715,7 +719,7 @@ newSocket.on(`notification_${user?.id}`, (notification) => {
             <select name="serviceId" value={formData.serviceId} onChange={handleInputChange} required style={{ width: '100%', padding: '12px', border: '1px solid #ddd', borderRadius: '8px', fontSize: '16px', background: 'white' }}>
               <option value="">Select a service</option>
               {services.map(s => (
-                <option key={s.id} value={s.id}>{getServiceFullName(s.name)}</option>
+                <option key={s.id} value={s.id}>{getServiceDisplayName(s.name)}</option>
               ))}
             </select>
           </div>
@@ -725,27 +729,57 @@ newSocket.on(`notification_${user?.id}`, (notification) => {
             <input type="date" name="date" value={formData.date} onChange={handleInputChange} required min={today} style={{ width: '100%', padding: '12px', border: '1px solid #ddd', borderRadius: '8px', fontSize: '16px' }} />
           </div>
           
+          {/* Available Time Slots */}
           {formData.date && (
             <div style={{ marginBottom: '24px' }}>
-              <label style={{ display: 'block', marginBottom: '12px', color: '#0B2E59', fontWeight: '500', fontSize: '14px' }}>Available Time Slots *</label>
+              <label style={{ display: 'block', marginBottom: '12px', color: '#0B2E59', fontWeight: '500', fontSize: '14px' }}>
+                Available Time Slots *
+              </label>
+              
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
                 {timeSlots.map(time => {
                   const isBooked = bookedSlots.includes(time);
                   const isSelected = formData.time === time;
+                  
+                  if (isBooked) {
+                    return (
+                      <button
+                        key={time}
+                        type="button"
+                        disabled={true}
+                        style={{
+                          padding: '12px 8px',
+                          background: '#f8f8f8',
+                          color: '#ccc',
+                          border: '1px solid #e0e0e0',
+                          borderRadius: '8px',
+                          cursor: 'not-allowed',
+                          fontSize: '14px',
+                          textDecoration: 'line-through',
+                          opacity: 0.6
+                        }}
+                        title="Already booked"
+                      >
+                        {time}
+                        <span style={{ fontSize: '10px', display: 'block', color: '#dc3545' }}>Booked</span>
+                      </button>
+                    );
+                  }
+                  
                   return (
                     <button
                       key={time}
                       type="button"
-                      onClick={() => !isBooked && setFormData({...formData, time})}
-                      disabled={isBooked}
+                      onClick={() => setFormData({...formData, time})}
                       style={{
                         padding: '12px 8px',
-                        background: isSelected ? '#0B2E59' : isBooked ? '#f0f0f0' : '#f5f5f5',
-                        color: isSelected ? 'white' : isBooked ? '#ccc' : '#333',
-                        border: isSelected ? '1px solid #0B2E59' : '1px solid #ddd',
+                        background: isSelected ? '#0B2E59' : '#f5f5f5',
+                        color: isSelected ? 'white' : '#333',
+                        border: isSelected ? '2px solid #0B2E59' : '1px solid #ddd',
                         borderRadius: '8px',
-                        cursor: isBooked ? 'not-allowed' : 'pointer',
-                        fontSize: '14px'
+                        cursor: 'pointer',
+                        fontSize: '14px',
+                        fontWeight: isSelected ? 'bold' : 'normal'
                       }}
                     >
                       {time}
@@ -753,6 +787,18 @@ newSocket.on(`notification_${user?.id}`, (notification) => {
                   );
                 })}
               </div>
+              
+              {formData.time && !bookedSlots.includes(formData.time) && (
+                <p style={{ marginTop: '12px', fontSize: '13px', color: '#28a745', fontWeight: '500' }}>
+                  ✅ Selected: {formData.time}
+                </p>
+              )}
+              
+              {timeSlots.filter(time => !bookedSlots.includes(time)).length === 0 && (
+                <p style={{ marginTop: '12px', fontSize: '13px', color: '#dc3545', textAlign: 'center' }}>
+                  ⚠️ No available time slots for this date. Please choose another date.
+                </p>
+              )}
             </div>
           )}
           
@@ -797,7 +843,7 @@ newSocket.on(`notification_${user?.id}`, (notification) => {
       </div>
       
       {/* Content */}
-      <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '30px' }}>
+      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '30px' }}>
         {renderAppointments()}
       </div>
       

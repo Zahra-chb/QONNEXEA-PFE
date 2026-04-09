@@ -1,12 +1,12 @@
 // frontend/src/pages/EmployeeDashboard.jsx
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { API_URL, SOCKET_URL } from '../config';
 import agbLogo from '../assets/agb-logo.png';
 import './EmployeeDashboard.css';
- 
+
 const getServiceFullName = (code) => {
   const names = {
     'A': 'Account Opening',
@@ -21,6 +21,11 @@ const getServiceFullName = (code) => {
 
 const EmployeeDashboard = () => {
   const navigate = useNavigate();
+  
+  // Refs
+  const isMounted = useRef(true);
+  const loadingRef = useRef(false);
+  const refreshInterval = useRef(null);
   
   const [employee, setEmployee] = useState(null);
   const [currentTicket, setCurrentTicket] = useState(null);
@@ -56,6 +61,17 @@ const EmployeeDashboard = () => {
     }
   }, [navigate]);
 
+  // Cleanup on unmount
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      if (refreshInterval.current) {
+        clearInterval(refreshInterval.current);
+      }
+    };
+  }, []);
+
   // Timer for serving time
   useEffect(() => {
     let interval;
@@ -80,12 +96,18 @@ const EmployeeDashboard = () => {
   };
 
   const loadQueueStatus = useCallback(async () => {
+    // ✅ Prevent infinite loop
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(`${API_URL}/api/tickets/queue`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await response.json();
+      
+      if (!isMounted.current) return;
       
       if (data.success && data.data) {
         setQueueCount(data.data.total_waiting || 0);
@@ -99,134 +121,127 @@ const EmployeeDashboard = () => {
           status: ticket.status || 'waiting'
         }));
         setQueueList(tickets);
-        
-        // Calculate total served (completed tickets today)
-        const allTicketsResponse = await fetch(`${API_URL}/api/tickets?limit=100`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        const allTicketsData = await allTicketsResponse.json();
-        if (allTicketsData.success) {
-          const today = new Date().toISOString().split('T')[0];
-          const completedToday = allTicketsData.tickets.filter(t => 
-            t.status === 'completed' && t.completed_at?.split('T')[0] === today
-          ).length;
-          setTotalServed(completedToday);
-          
-          // Calculate performance status
-          const completionRate = (completedToday / (allTicketsData.tickets.length || 1)) * 100;
-          if (completionRate > 80) setPerformanceStatus('Excellent');
-          else if (completionRate > 60) setPerformanceStatus('Good');
-          else if (completionRate > 40) setPerformanceStatus('Average');
-          else setPerformanceStatus('Needs Improvement');
-        }
       }
     } catch (error) {
       console.error('Error loading queue:', error);
+    } finally {
+      loadingRef.current = false;
     }
   }, []);
 
   const loadEmployeeCounter = useCallback(async () => {
     if (!employee) return;
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     
     setCounterLoading(true);
+    
     try {
-      const response = await fetch(`${API_URL}/api/counters`);
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_URL}/api/employee/my-counter`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      
       const data = await response.json();
       
-      if (data.success && data.counters) {
-        const employeeCounter = data.counters.find(
-          c => c.employee_id === employee.id
-        );
+      if (!isMounted.current) return;
+      
+      if (data.success && data.counter) {
+        setCounter(data.counter);
         
-        if (employeeCounter) {
-          setCounter(employeeCounter);
-          if (employeeCounter.current_ticket_id) {
-            const ticketResponse = await fetch(`${API_URL}/api/tickets/${employeeCounter.current_ticket_id}`);
-            const ticketData = await ticketResponse.json();
-            if (ticketData.success && ticketData.ticket) {
-              setCurrentTicket(ticketData.ticket);
-            }
+        if (data.counter.current_ticket_id) {
+          const ticketResponse = await fetch(`${API_URL}/api/tickets/${data.counter.current_ticket_id}`);
+          const ticketData = await ticketResponse.json();
+          if (ticketData.success && ticketData.ticket && isMounted.current) {
+            setCurrentTicket(ticketData.ticket);
           }
         } else {
-          const defaultCounter = data.counters.find(c => c.number === 1);
-          if (defaultCounter) setCounter(defaultCounter);
+          setCurrentTicket(null);
         }
+      } else {
+        setCounter(null);
       }
     } catch (error) {
       console.error('Error loading counter:', error);
     } finally {
-      setCounterLoading(false);
-      loadQueueStatus();
+      if (isMounted.current) setCounterLoading(false);
+      loadingRef.current = false;
     }
-  }, [employee, loadQueueStatus]);
+  }, [employee]);
 
+  // Initial load
   useEffect(() => {
     if (employee) {
       loadEmployeeCounter();
+      loadQueueStatus();
+      
+      // ✅ Refresh every 10 seconds only
+      refreshInterval.current = setInterval(() => {
+        if (isMounted.current) {
+          loadQueueStatus();
+        }
+      }, 10000);
     }
-  }, [employee, loadEmployeeCounter]);
+    
+    return () => {
+      if (refreshInterval.current) {
+        clearInterval(refreshInterval.current);
+      }
+    };
+  }, [employee, loadEmployeeCounter, loadQueueStatus]);
 
   // WebSocket connection
-// WebSocket connection for real-time updates
-useEffect(() => {
-  const newSocket = io(SOCKET_URL, {
-    transports: ['websocket', 'polling'],
-    withCredentials: true
-  });
+  useEffect(() => {
+    const newSocket = io(SOCKET_URL, {
+      transports: ['websocket', 'polling'],
+      withCredentials: true
+    });
 
-  newSocket.on('connect', () => {
-    console.log('🟢 WebSocket connected');
-    setConnected(true);
-    loadQueueStatus();
-    loadEmployeeCounter();
-  });
+    newSocket.on('connect', () => {
+      console.log('🟢 WebSocket connected');
+      setConnected(true);
+    });
 
-  newSocket.on('disconnect', () => {
-    console.log('🔴 WebSocket disconnected');
-    setConnected(false);
-  });
+    newSocket.on('disconnect', () => {
+      console.log('🔴 WebSocket disconnected');
+      setConnected(false);
+    });
 
-  // Listen for all ticket events
-  newSocket.on('ticket_created', () => {
-    console.log('📢 New ticket created - refreshing...');
-    loadQueueStatus();
-  });
+    newSocket.on('ticket_created', () => {
+      console.log('📢 New ticket created');
+      loadQueueStatus();
+    });
 
-  newSocket.on('ticket_called', () => {
-    console.log('📢 Ticket called - refreshing...');
-    loadQueueStatus();
-    loadEmployeeCounter();
-  });
+    newSocket.on('ticket_called', () => {
+      console.log('📢 Ticket called');
+      loadQueueStatus();
+      loadEmployeeCounter();
+    });
 
-  newSocket.on('ticket_completed', () => {
-    console.log('📢 Ticket completed - refreshing...');
-    loadQueueStatus();
-    loadEmployeeCounter();
-  });
+    newSocket.on('ticket_completed', () => {
+      console.log('📢 Ticket completed');
+      loadQueueStatus();
+      loadEmployeeCounter();
+    });
 
-  newSocket.on('ticket_update', () => {
-    console.log('📢 Ticket update - refreshing...');
-    loadQueueStatus();
-  });
+    newSocket.on('counter_update', () => {
+      console.log('📢 Counter update');
+      loadEmployeeCounter();
+    });
 
-  newSocket.on('counter_update', () => {
-    console.log('📢 Counter update - refreshing...');
-    loadEmployeeCounter();
-  });
-
-  newSocket.on('stats_update', () => {
-    console.log('📢 Stats update - refreshing...');
-    loadQueueStatus();
-  });
-
-  return () => {
-    newSocket.disconnect();
-  };
-}, [loadQueueStatus, loadEmployeeCounter]);
+    return () => {
+      newSocket.disconnect();
+    };
+  }, [loadQueueStatus, loadEmployeeCounter]);
 
   const handleCallNext = async () => {
     if (!counter) {
       setError('No counter assigned');
+      return;
+    }
+    
+    if (counter.current_ticket_id) {
+      setError(`Counter #${counter.number} already has a ticket.`);
       return;
     }
     
@@ -253,7 +268,8 @@ useEffect(() => {
       
       if (data && data.success && data.ticket) {
         setCurrentTicket(data.ticket);
-        await loadQueueStatus();
+        setCounter(prev => ({ ...prev, current_ticket_id: data.ticket.id, status: 'busy' }));
+        loadQueueStatus();
       } else {
         setError(data?.message || data?.error || 'Failed to call ticket');
       }
@@ -272,7 +288,6 @@ useEffect(() => {
     }
     
     setLoading(true);
-    setError('');
     
     try {
       const token = localStorage.getItem('token');
@@ -289,7 +304,6 @@ useEffect(() => {
       
       if (data && data.success) {
         setCurrentTicket(prev => ({ ...prev, status: 'serving', serving_started_at: new Date().toISOString() }));
-        await loadQueueStatus();
       } else {
         setError(data?.error || 'Failed to start serving');
       }
@@ -302,57 +316,49 @@ useEffect(() => {
   };
 
   const handleComplete = async () => {
-  if (!currentTicket) {
-    setError('No ticket to complete');
-    return;
-  }
-  
-  setLoading(true);
-  setError('');
-  
-  try {
-    const token = localStorage.getItem('token');
-    const response = await fetch(`${API_URL}/api/employee/complete`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ ticketId: currentTicket.id })
-    });
-    
-    const data = await response.json();
-    
-    if (data && data.success) {
-      // ✅ AJOUTE CETTE LIGNE ICI - Sauvegarde le ticket complété
-      localStorage.setItem('completedTicket', JSON.stringify({
-        id: currentTicket.id,
-        number: currentTicket.number,
-        service: currentTicket.service,
-        completed_at: new Date().toISOString()
-      }));
-      
-      setCurrentTicket(null);
-      setServingTime(0);
-      await loadQueueStatus();
-    } else {
-      setError(data?.error || 'Failed to complete ticket');
-    }
-  } catch (err) {
-    console.error('Complete error:', err);
-    setError('Error: ' + err.message);
-  } finally {
-    setLoading(false);
-  }
-};
-  const handleMissedTicket = async () => {
     if (!currentTicket) {
-      setError('No ticket to mark as missed');
+      setError('No ticket to complete');
       return;
     }
     
     setLoading(true);
-    setError('');
+    
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_URL}/api/employee/complete`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ ticketId: currentTicket.id })
+      });
+      
+      const data = await response.json();
+      
+      if (data && data.success) {
+        setCurrentTicket(null);
+        setServingTime(0);
+        setCounter(prev => ({ ...prev, current_ticket_id: null, status: 'active' }));
+        loadQueueStatus();
+      } else {
+        setError(data?.error || 'Failed to complete ticket');
+      }
+    } catch (err) {
+      console.error('Complete error:', err);
+      setError('Error: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMissedTicket = async () => {
+    if (!currentTicket) {
+      setError('No ticket to miss');
+      return;
+    }
+    
+    setLoading(true);
     
     try {
       const token = localStorage.getItem('token');
@@ -369,7 +375,8 @@ useEffect(() => {
       
       if (data && data.success) {
         setCurrentTicket(null);
-        await loadQueueStatus();
+        setCounter(prev => ({ ...prev, current_ticket_id: null, status: 'active' }));
+        loadQueueStatus();
       } else {
         setError(data?.error || 'Failed to mark ticket as missed');
       }
@@ -400,15 +407,10 @@ useEffect(() => {
     try {
       const date = new Date(dateString);
       const now = new Date();
-      const diffMs = now - date;
-      const diffMins = Math.floor(diffMs / 60000);
-      const diffHours = Math.floor(diffMins / 60);
-      const diffDays = Math.floor(diffHours / 24);
-      
-      if (diffDays > 0) return `${diffDays}d ${diffHours % 24}h`;
-      if (diffHours > 0) return `${diffHours}h ${diffMins % 60}m`;
-      if (diffMins > 0) return `${diffMins}m`;
-      return 'Just now';
+      const diffMins = Math.floor((now - date) / 60000);
+      if (diffMins < 1) return 'Just now';
+      if (diffMins < 60) return `${diffMins}m`;
+      return `${Math.floor(diffMins / 60)}h ${diffMins % 60}m`;
     } catch {
       return 'Just now';
     }
@@ -420,7 +422,6 @@ useEffect(() => {
 
   return (
     <div className="employee-dashboard">
-      {/* Header with Logo */}
       <div className="dashboard-header">
         <div className="header-left">
           <div className="logo-container">
@@ -451,7 +452,6 @@ useEffect(() => {
       {error && <div className="error-message">{error}</div>}
 
       <div className="dashboard-content">
-        {/* Left Column - Current Serving */}
         <div className="current-ticket-section">
           <h2>Current Serving</h2>
           {currentTicket ? (
@@ -509,7 +509,6 @@ useEffect(() => {
           )}
         </div>
 
-        {/* Right Column - Queue List */}
         <div className="queue-list-section">
           <div className="queue-header">
             <h3>Queue List ({queueCount} waiting)</h3>
@@ -532,11 +531,11 @@ useEffect(() => {
                   {queueList.map((ticket, index) => (
                     <tr key={ticket.id || index} className={index === 0 ? 'next-ticket' : ''}>
                       <td className="position-cell">{index + 1}</td>
-<td className="ticket-cell">{ticket.number}</td>
-<td><span className="service-badge">{getServiceFullName(ticket.service)}</span></td>
-<td>{getTicketTypeBadge(ticket.ticket_type)}</td>
-<td>{ticket.is_vip ? '⭐ VIP' : '—'}</td>
-<td className="time-cell">{formatWaitTime(ticket.created_at)}</td>
+                      <td className="ticket-cell">{ticket.number}</td>
+                      <td><span className="service-badge">{getServiceFullName(ticket.service)}</span></td>
+                      <td>{getTicketTypeBadge(ticket.ticket_type)}</td>
+                      <td>{ticket.is_vip ? '⭐ VIP' : '—'}</td>
+                      <td className="time-cell">{formatWaitTime(ticket.created_at)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -548,7 +547,6 @@ useEffect(() => {
         </div>
       </div>
 
-      {/* Bottom Stats Bar */}
       <div className="stats-footer">
         <div className="stat-item">
           <span className="stat-label">Total Served Tokens</span>

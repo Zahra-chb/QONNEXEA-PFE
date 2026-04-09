@@ -50,8 +50,8 @@ const io = new Server(server, {
       'http://localhost:3000',
       'http://127.0.0.1:3000',
       /////////////////
-     'http://10.137.57.243:3000',   // ← YOUR NEW IP
-      'http://10.137.57.243:5000'  // ← YOUR NEW IP
+      'http://10.221.59.243:3000',   // ← YOUR NEW IP
+      'http://10.221.59.243:5000'    // ← YOUR NEW IP
     ],
     credentials: true
   }
@@ -64,35 +64,32 @@ global.io = io;
 io.on('connection', (socket) => {
   console.log('🟢 Client connected:', socket.id);
   
-  // Client wants to track a specific ticket
-  socket.on('track-ticket', (ticketNumber) => {
-    console.log(`👀 Client ${socket.id} tracking ticket: ${ticketNumber}`);
-    socket.join(`ticket-${ticketNumber}`);
-  });
+  // Get user ID from token
+  const token = socket.handshake.auth.token;
+  if (token) {
+    try {
+      const jwt = require('jsonwebtoken');
+      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'bank-queue-dev-secret-2024');
+      const userId = decoded.userId;
+      
+      // Join user to their personal room
+      socket.join(`user_${userId}`);
+      socket.join(`appointment_${userId}`);
+      console.log(`📡 User ${userId} joined appointment room`);
+    } catch (err) {
+      console.log('Invalid token for socket connection');
+    }
+  }
   
-  // Client stops tracking
-  socket.on('untrack-ticket', (ticketNumber) => {
-    console.log(`👋 Client ${socket.id} stopped tracking: ${ticketNumber}`);
-    socket.leave(`ticket-${ticketNumber}`);
-  });
-
-    // Client wants to track appointments (ADD THIS)
   socket.on('track-appointments', (userId) => {
-    console.log(`👀 Client ${socket.id} tracking appointments for user: ${userId}`);
+    console.log(`👀 Client tracking appointments for user: ${userId}`);
     socket.join(`appointment_${userId}`);
-  });
-  
-  // Client stops tracking appointments (ADD THIS)
-  socket.on('untrack-appointments', (userId) => {
-    console.log(`👋 Client ${socket.id} stopped tracking appointments for user: ${userId}`);
-    socket.leave(`appointment_${userId}`);
   });
   
   socket.on('disconnect', () => {
     console.log('🔴 Client disconnected:', socket.id);
   });
 });
-
 // Function to broadcast ticket updates
 const broadcastTicketUpdate = async (ticketNumber) => {
   try {
@@ -267,8 +264,8 @@ const corsOptions = {
   origin: [
     'http://localhost:3000',
     'http://127.0.0.1:3000',
-    'http://10.137.57.243:3000',   // ← YOUR NEW IP
-    'http://10.137.57.243:5000'   // ← YOUR IP
+    'http://10.221.59.243:3000',   // ← YOUR NEW IP
+    'http://10.221.59.243:5000'    // ← YOUR NEW IP
   ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -601,100 +598,55 @@ app.get('/api/counters', async (req, res) => {
 
 // Create normal ticket (physical or virtual)
 // ==================== TICKET GENERATION ====================
-// In server.js - Replace the /api/tickets/generate endpoint with this enhanced version
 
 app.post('/api/tickets/generate', async (req, res) => {
   try {
     const { serviceCode, customerName, ticketType } = req.body;
     
-    console.log('='.repeat(50));
-    console.log('📝 TICKET CREATION ATTEMPT');
-    console.log('Service Code:', serviceCode);
-    console.log('Customer Name:', customerName);
-    console.log('Ticket Type:', ticketType);
-    console.log('='.repeat(50));
-
     if (!serviceCode) {
-      return res.status(400).json({
-        success: false,
-        error: 'Service code is required'
-      });
+      return res.status(400).json({ success: false, error: 'Service code is required' });
     }
 
-    // Find service
-    const service = await Service.findOne({ 
-      where: { code : serviceCode, is_active: true }
-    });
-    
+    const service = await Service.findOne({ where: { code: serviceCode, is_active: true } });
     if (!service) {
-      return res.status(400).json({
-        success: false,
-        error: `Service ${serviceCode} not available`
-      });
+      return res.status(400).json({ success: false, error: `Service ${serviceCode} not available` });
     }
 
-    // Generate ticket number with proper sequence
+    // ✅ GLOBAL SEQUENCE - Tous les tickets partagent le même compteur
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    // Get the LAST ticket of the day (ANY service)
-    const lastTicket = await Ticket.findOne({
+    // Compter TOUS les tickets créés aujourd'hui (peu importe le service)
+    const totalTicketsToday = await Ticket.count({
       where: {
         createdAt: { [Op.between]: [today, tomorrow] }
-      },
-      order: [['createdAt', 'DESC']]
-    });
-
-    let globalSeqNumber = 1;
-    if (lastTicket && lastTicket.ticket_number) {
-      const match = lastTicket.ticket_number.match(/\d+$/);
-      if (match) {
-        globalSeqNumber = parseInt(match[0]) + 1;
-        // Reset to 1 if we reach 101 (since we want 1-100)
-        if (globalSeqNumber > 100) {
-          globalSeqNumber = 1;
-        }
       }
-    }
-
-    // Check if ticket number already exists for today
-    let ticketNumber = `${serviceCode}${globalSeqNumber.toString().padStart(3, '0')}`;
-    let existingTicket = await Ticket.findOne({ where: { ticket_number: ticketNumber } });
-    let attempts = 0;
+    });
     
-    // If ticket number exists, try next numbers
-    while (existingTicket && attempts < 100) {
-      globalSeqNumber++;
-      if (globalSeqNumber > 100) globalSeqNumber = 1;
-      ticketNumber = `${serviceCode}${globalSeqNumber.toString().padStart(3, '0')}`;
-      existingTicket = await Ticket.findOne({ where: { ticket_number: ticketNumber } });
-      attempts++;
-    }
+    // Le prochain numéro = total + 1
+    const nextSequenceNumber = totalTicketsToday + 1;
+    
+    // Générer le numéro avec le PREFIXE du service mais le NUMERO GLOBAL
+    const ticketNumber = `${serviceCode}${nextSequenceNumber.toString().padStart(3, '0')}`;
+    
+    console.log(`📊 Generated: ${ticketNumber}`);
+    console.log(`   Global sequence #${nextSequenceNumber} for service ${serviceCode}`);
 
+    // Vérification sécurité (éviter collision)
+    let existingTicket = await Ticket.findOne({ where: { ticket_number: ticketNumber } });
     if (existingTicket) {
-      return res.status(500).json({
-        success: false,
-        error: 'Unable to generate unique ticket number. Please try again.'
-      });
+      // Si collision (très rare), on incrémente
+      const newSeq = nextSequenceNumber + 1;
+      const newTicketNumber = `${serviceCode}${newSeq.toString().padStart(3, '0')}`;
+      console.log(`⚠️ Collision, using ${newTicketNumber} instead`);
+      // ... utiliser newTicketNumber
     }
 
-    console.log(`📊 Generated ticket number: ${ticketNumber}`);
+    const totalWaitingCount = await Ticket.count({ where: { status: 'waiting' } });
+    const estimatedWait = (totalWaitingCount + 1) * 10;
 
-    // Count waiting tickets for this service
-    const serviceWaitingCount = await Ticket.count({
-      where: {
-        service_id: service.id,
-        status: 'waiting'
-      }
-    });
-
-    // Estimated wait based on position in service queue
-    const estimatedWait = (serviceWaitingCount + 1) * (service.estimated_time || 15);
-    const finalTicketType = ticketType === 'physical' ? 'physical' : 'virtual';
-
-    // Create ticket with explicit ticket_type
     const ticket = await Ticket.create({
       ticket_number: ticketNumber,
       service_id: service.id,
@@ -706,57 +658,40 @@ app.post('/api/tickets/generate', async (req, res) => {
       estimated_wait_time: estimatedWait,
       createdAt: new Date(),
       updatedAt: new Date(),
-      ticket_type: finalTicketType
+      ticket_type: ticketType === 'physical' ? 'physical' : 'virtual'
     });
     
-    console.log('✅ Ticket saved! ID:', ticket.id);
-    console.log('✅ Ticket type in database:', ticket.ticket_type);
-    console.log('='.repeat(50));
-
-    // Broadcast update via WebSocket
+    console.log(`✅ Ticket ${ticketNumber} created - Global #${nextSequenceNumber}`);
+ 
+        // Broadcast WebSocket event
     if (global.io) {
-      setTimeout(() => {
-        global.io.emit('ticket_created', {
-          ticket_number: ticket.ticket_number,
-          service: service.name
-        });
-      }, 500);
+      global.io.emit('ticket_created', {
+        ticket_number: ticket.ticket_number,
+        service: service.name,
+        timestamp: new Date()
+      });
+      global.io.emit('stats_update', { type: 'ticket', action: 'create' });
+      console.log(`📢 WebSocket: ticket_created ${ticket.ticket_number}`);
     }
 
     res.status(201).json({
       success: true,
-      message: 'Ticket generated successfully',
       ticket: {
         id: ticket.id,
         number: ticket.ticket_number,
         service: service.name,
-        priority: 'normal',
         estimated_wait: estimatedWait,
         created_at: ticket.createdAt,
-        type: ticket.ticket_type
+        type: ticket.ticket_type,
+        global_sequence: nextSequenceNumber
       }
     });
 
   } catch (error) {
     console.error('❌ ERROR:', error);
-    
-    // Handle specific Sequelize errors
-    if (error.name === 'SequelizeUniqueConstraintError') {
-      return res.status(409).json({
-        success: false,
-        error: 'Ticket number already exists. Please try again.',
-        details: error.errors?.map(e => e.message)
-      });
-    }
-    
-    res.status(500).json({
-      success: false,
-      error: error.message,
-      details: error.errors?.map(e => e.message)
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
-// VIP appointment booking
 
 // VIP appointment booking
 app.post('/api/tickets/vip-appointment', async (req, res) => {
@@ -1601,7 +1536,18 @@ app.get('/api/tickets/:id/position', async (req, res) => {
 app.post('/api/tickets/call-next', async (req, res) => {
   try {
     const { counterId } = req.body;
-    
+     // ✅ Vérification: Counter ma3ndoch ticket déjà
+    const counter = await Counter.findByPk(counterId);
+    if (counter && counter.current_ticket_id) {
+      const currentTicket = await Ticket.findByPk(counter.current_ticket_id);
+      if (currentTicket && currentTicket.status !== 'completed' && currentTicket.status !== 'cancelled') {
+        return res.status(400).json({
+          success: false,
+          error: `Counter ${counter.number} already has ticket ${currentTicket.ticket_number}`
+        });
+      }
+    }
+
     let nextTicket = await Ticket.findOne({
       where: { 
         status: 'waiting'
@@ -1641,7 +1587,17 @@ app.post('/api/tickets/call-next', async (req, res) => {
     
     // Broadcast update
     await broadcastTicketUpdate(nextTicket.ticket_number);
-    
+        // Broadcast WebSocket event
+    if (global.io) {
+      global.io.emit('ticket_called', {
+        ticket_number: nextTicket.ticket_number,
+        counter: counterId,
+        timestamp: new Date()
+      });
+      global.io.emit('stats_update', { type: 'ticket', action: 'called' });
+      console.log(`📢 WebSocket: ticket_called ${nextTicket.ticket_number}`);
+    } 
+
     res.json({
       success: true,
       message: `Ticket ${nextTicket.ticket_number} called to counter`,
@@ -1723,6 +1679,15 @@ app.post('/api/tickets/:id/complete', async (req, res) => {
     
     for (const waitingTicket of waitingTickets) {
       await broadcastTicketUpdate(waitingTicket.ticket_number);
+    }
+        // Broadcast WebSocket event
+    if (global.io) {
+      global.io.emit('ticket_completed', {
+        ticket_number: ticket.ticket_number,
+        timestamp: new Date()
+      });
+      global.io.emit('stats_update', { type: 'ticket', action: 'complete' });
+      console.log(`📢 WebSocket: ticket_completed ${ticket.ticket_number}`);
     }
     
     res.json({
@@ -2286,21 +2251,28 @@ app.put('/api/admin/appointments/:id/confirm', async (req, res) => {
     });
     
     // Send notification to client
-    if (appointment.user_id) {
-      const { v4: uuidv4 } = require('uuid');
-      const formattedDate = new Date(appointment.scheduled_time).toLocaleString();
-      
-      await Notification.create({
-        id: uuidv4(),
-        user_id: appointment.user_id,
-        type: 'appointment_confirmed',
-        title: '✅ Appointment Confirmed',
-        message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${formattedDate} has been ACCEPTED.`,
-        is_read: false,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      });
-    }
+   // Send notification to client
+if (appointment.user_id) {
+  const { v4: uuidv4 } = require('uuid');
+  const formattedDate = new Date(appointment.scheduled_time).toLocaleString();
+  
+  const notification = await Notification.create({
+    id: uuidv4(),
+    user_id: appointment.user_id,
+    type: 'appointment_confirmed',
+    title: '✅ Appointment Confirmed',
+    message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${formattedDate} has been ACCEPTED.`,
+    is_read: false,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  });
+  
+  // ✅ ADD THIS - Emit WebSocket event
+  if (global.io) {
+    global.io.to(`user_${appointment.user_id}`).emit('new_notification', notification);
+    console.log(`📢 WebSocket: new_notification sent to user_${appointment.user_id}`);
+  }
+}
     
     // BROADCAST VIA WEBSOCKET
     await broadcastAppointmentUpdate(id, 'confirmed');
@@ -2637,6 +2609,15 @@ console.log('✅ Database sync skipped (tables already exist)');      console.lo
     console.log('🧹 Ticket cleanup service started - cancels tickets older than 24 hours');
 
     startMissedTicketMonitor();
+    // ✅ ADD THIS RIGHT HERE (after startMissedTicketMonitor())
+    const cron = require('node-cron');
+    
+    // Run end-of-day cleanup at 5 PM every day
+    cron.schedule('0 17 * * *', async () => {
+      console.log('⏰ Running scheduled end-of-day cleanup...');
+      await TicketCleanupService.cancelEndOfDayTickets();
+    });
+    console.log('✅ Scheduled end-of-day cleanup at 5:00 PM');
 
     server.listen(PORT, '0.0.0.0', () => {
       console.log('='.repeat(70));

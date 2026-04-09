@@ -128,6 +128,46 @@ class TicketCleanupService {
     }
   }
 
+  // Add this AFTER the cleanupOldTickets function
+  async cancelEndOfDayTickets() {
+    try {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      
+      console.log('🏢 Running end-of-day cleanup...');
+      
+      // Find all tickets created today that are not completed
+      const ticketsToCancel = await Ticket.findAll({
+        where: {
+          createdAt: { [Op.between]: [today, tomorrow] },
+          status: { [Op.in]: ['waiting', 'called', 'serving'] }
+        }
+      });
+      
+      if (ticketsToCancel.length === 0) {
+        console.log('✅ No end-of-day tickets to cancel');
+        return { success: true, count: 0 };
+      }
+      
+      for (const ticket of ticketsToCancel) {
+        await ticket.update({
+          status: 'cancelled',
+          cancellation_reason: 'Agency closed - end of day',
+          completed_at: new Date()
+        });
+        console.log(`❌ Cancelled ticket: ${ticket.ticket_number}`);
+      }
+      
+      console.log(`✅ Cancelled ${ticketsToCancel.length} end-of-day tickets`);
+      return { success: true, count: ticketsToCancel.length };
+    } catch (error) {
+      console.error('❌ Error in end-of-day cleanup:', error);
+      return { success: false, error: error.message };
+    }
+  }
+
   /**
    * Set custom cleanup parameters
    */

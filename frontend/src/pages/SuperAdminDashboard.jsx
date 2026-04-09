@@ -1,6 +1,6 @@
 // frontend/src/pages/SuperAdminDashboard.jsx
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { API_URL } from '../config';
 
 const API_BASE = API_URL;
@@ -43,7 +43,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
 
   const getToken = () => localStorage.getItem('token') || localStorage.getItem('auth_token');
 
-  const loadAllData = async () => {
+  const loadAllData = useCallback(async () => {
     setLoading(true);
     const token = getToken();
     if (!token) {
@@ -79,9 +79,11 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
       console.error('Error loading data:', err);
     }
     setLoading(false);
-  };
+  }, []);
 
-  useEffect(() => { loadAllData(); }, []);
+  useEffect(() => {
+    loadAllData();
+  }, [loadAllData]);
 
   const handleInputChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
@@ -143,7 +145,10 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
     try {
       const response = await fetch(`${API_BASE}${url}`, { method, headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }, body: JSON.stringify(body) });
       const data = await response.json();
-      if (data.success) { setShowModal(false); loadAllData(); }
+      if (data.success) { 
+        setShowModal(false); 
+        await loadAllData(); // ✅ Refresh immediately after create/update
+      }
       else setFormError(data.error || 'Error saving');
     } catch (err) { setFormError('Network error'); }
     setModalLoading(false);
@@ -163,7 +168,10 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
     try {
       const response = await fetch(`${API_BASE}${url}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
       const data = await response.json();
-      if (data.success) { alert(`✅ ${type.charAt(0).toUpperCase() + type.slice(1)} deleted!`); loadAllData(); }
+      if (data.success) { 
+        alert(`✅ ${type.charAt(0).toUpperCase() + type.slice(1)} deleted!`);
+        await loadAllData(); // ✅ Refresh immediately after delete
+      }
       else alert(`❌ Error: ${data.error}`);
     } catch (err) { alert(`❌ Network error: ${err.message}`); }
   };
@@ -185,11 +193,18 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
     try {
       const response = await fetch(`${API_BASE}${url}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }, body: JSON.stringify(body) });
       const data = await response.json();
-      if (data.success) { alert(`✅ ${name} ${action}d!`); loadAllData(); }
+      if (data.success) { 
+        alert(`✅ ${name} ${action}d!`);
+        await loadAllData(); // ✅ Refresh immediately after status change
+      }
       else alert(`❌ Error: ${data.error}`);
     } catch (err) { alert(`❌ Network error: ${err.message}`); }
   };
 
+  // The rest of the component remains the same (renderDashboard, renderTable, renderModal, etc.)
+  // ... (keep all the existing render functions)
+  
+  // I'll include the complete render functions below
   const renderDashboard = () => (
     <div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '24px', marginBottom: '40px' }}>
@@ -230,7 +245,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
           <thead>
             <tr style={{ background: colors.gray, borderBottom: `2px solid ${colors.primary}` }}>
               {columns.map(col => <th key={col.key} style={{ textAlign: 'left', padding: '16px 20px', fontWeight: '600', color: colors.primary }}>{col.label}</th>)}
-             </tr>
+            </tr>
           </thead>
           <tbody>
             {data.map((item, idx) => (
@@ -250,7 +265,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                         <button onClick={() => handleDelete(type, item.id, item.name || item.code || `${item.first_name} ${item.last_name}`)} style={{ background: colors.danger, color: 'white', border: 'none', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px' }}>Delete</button>
                       </div>
                     ) : col.render ? col.render(item) : item[col.key]}
-                   </td>
+                  </td>
                 ))}
               </tr>
             ))}
@@ -265,6 +280,17 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
     if (!showModal) return null;
     const isEdit = !!editingItem;
     const title = isEdit ? `Edit ${modalType}` : `Create New ${modalType}`;
+    
+    const inputStyle = {
+      width: '100%',
+      padding: '12px 16px',
+      marginBottom: '16px',
+      border: `2px solid ${colors.gray}`,
+      borderRadius: '12px',
+      fontSize: '14px',
+      outline: 'none',
+      transition: 'border-color 0.2s'
+    };
     
     return (
       <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(4px)' }}>
@@ -322,17 +348,6 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         </div>
       </div>
     );
-  };
-
-  const inputStyle = {
-    width: '100%',
-    padding: '12px 16px',
-    marginBottom: '16px',
-    border: `2px solid ${colors.gray}`,
-    borderRadius: '12px',
-    fontSize: '14px',
-    outline: 'none',
-    transition: 'border-color 0.2s'
   };
 
   if (loading) {

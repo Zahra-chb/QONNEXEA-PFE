@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { API_URL } from '../config';
 
 const SuperAdminLogin = ({ onLogin }) => {
   const navigate = useNavigate();
@@ -16,18 +17,17 @@ const SuperAdminLogin = ({ onLogin }) => {
     setError('');
 
     try {
-      const hostname = window.location.hostname;
-      const backendUrl = hostname === 'localhost' || hostname === '127.0.0.1' 
-        ? 'http://localhost:5000' 
-        : `http://${hostname}:5000`;
+      console.log('🔐 Logging in with:', email);
+      console.log('📍 API URL:', `${API_URL}/api/auth/login`);
       
-      const response = await fetch(`${backendUrl}/api/auth/login`, {
+      const response = await fetch(`${API_URL}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
       });
 
       const data = await response.json();
+      console.log('📥 Login response:', data);
       
       if (data.success) {
         const user = data.user;
@@ -39,19 +39,25 @@ const SuperAdminLogin = ({ onLogin }) => {
           return;
         }
         
+        // Save to localStorage
         localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(user));
         
-        if (onLogin) onLogin(user);
+        // Call onLogin callback if provided
+        if (onLogin) {
+          onLogin(user);
+        }
         
+        // Use navigate instead of window.location for better SPA behavior
+        console.log('🚀 Redirecting to /superadmin');
         navigate('/superadmin');
       } else {
         setError(data.error || 'Invalid email or password');
+        setLoading(false);
       }
     } catch (err) {
       console.error('Login error:', err);
-      setError('Login failed. Please try again.');
-    } finally {
+      setError('Login failed. Please make sure the backend is running on port 5000');
       setLoading(false);
     }
   };

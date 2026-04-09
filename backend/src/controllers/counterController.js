@@ -5,35 +5,27 @@ const { Op } = require('sequelize');
 
 const counterController = {
   // Get all counters
-  async getAllCounters(req, res) {
-    try {
-      const counters = await Counter.findAll({
-        include: [
-          {
-            model: User,
-            as: 'employee',
-            attributes: ['id', 'first_name', 'last_name', 'email']
-          },
-          {
-            model: Ticket,
-            as: 'current_ticket',
-            include: [Service]
-          }
-        ],
-        order: [['number', 'ASC']]
-      });
+// In counterController.js
+async getAllCounters(req, res) {
+  try {
+    const counters = await Counter.findAll({
+      attributes: ['id', 'number', 'name', 'status', 'employee_id', 'current_ticket_id', 'services', 'location', 'is_active', 'createdAt', 'updatedAt'],
+      order: [['number', 'ASC']]
+    });
 
-      res.json({
-        success: true,
-        counters
-      });
-    } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error.message
-      });
-    }
-  },
+    res.json({
+      success: true,
+      count: counters.length,
+      counters: counters
+    });
+  } catch (error) {
+    console.error('Error getting counters:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: error.message 
+    });
+  }
+},
 
   // Get counter by ID
   async getCounterById(req, res) {
