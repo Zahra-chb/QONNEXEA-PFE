@@ -245,13 +245,10 @@ const adminController = {
   },
 
   // Confirmer un rendez-vous (AVEC NOTIFICATION)
-// Confirmer un rendez-vous (AVEC NOTIFICATION ET WEBSOCKET)
 confirmAppointment: async (req, res) => {
   try {
     const { id } = req.params;
     const { advisorId } = req.body;
-    
-    console.log('📝 Confirming appointment:', id, 'with advisor:', advisorId);
     
     const appointment = await Appointment.findByPk(id, {
       include: [
@@ -264,74 +261,51 @@ confirmAppointment: async (req, res) => {
       return res.status(404).json({ success: false, error: 'Appointment not found' });
     }
     
-    console.log('📋 Appointment found - User ID:', appointment.user_id);
-    
-    let advisorName = '';
-    let advisorUser = null;
-    if (advisorId) {
-      const advisor = await Advisor.findByPk(advisorId, {
-        include: [{ model: User, as: 'user', attributes: ['first_name', 'last_name'] }]
-      });
-      if (advisor) {
-        advisorUser = advisor.user;
-        advisorName = `${advisor.user.first_name} ${advisor.user.last_name}`;
-      }
-    }
-    
     await appointment.update({
-      confirmation_status: 'confirmed',
-      status: 'confirmed', 
       advisor_id: advisorId || null,
+      status: 'confirmed',
+      confirmation_status: 'confirmed',
       confirmed_at: new Date()
     });
     
-    // ✅ CREATE NOTIFICATION FOR VIP CLIENT
+    // ✅ CRÉER LA NOTIFICATION
     if (appointment.user_id) {
-      const formattedDate = new Date(appointment.scheduled_time).toLocaleString();
-      const serviceName = appointment.service?.name || 'your service';
-      
-      const notificationMessage = `✅ Your VIP appointment for ${serviceName} on ${formattedDate} has been confirmed${advisorName ? ` with ${advisorName}` : ''}.`;
-      
+      const { v4: uuidv4 } = require('uuid');
       const notification = await Notification.create({
         id: uuidv4(),
         user_id: appointment.user_id,
         type: 'appointment_confirmed',
         title: '✅ Appointment Confirmed',
-        message: notificationMessage,
+        message: `Your VIP appointment for ${appointment.service?.name} on ${new Date(appointment.scheduled_time).toLocaleString()} has been CONFIRMED.`,
         is_read: false,
         createdAt: new Date(),
         updatedAt: new Date()
       });
       
-      console.log(`✅ Notification created with ID: ${notification.id}`);
-      
-      // ✅ EMIT WEBSOCKET EVENT - CRITICAL
+      // ✅ ÉMETTRE VIA WEBSOCKET
       if (global.io) {
-        // Emit to the specific user's room
+        // Émettre à l'utilisateur spécifique
         global.io.to(`user_${appointment.user_id}`).emit('new_notification', notification);
         global.io.to(`appointment_${appointment.user_id}`).emit('appointment_confirmed', {
           appointmentId: id,
           status: 'confirmed',
-          message: notificationMessage
+          message: notification.message
         });
         
-        // Also emit globally for debugging
+        // Émettre globalement
         global.io.emit('notification_created', {
           userId: appointment.user_id,
           notification: notification
         });
         
-        console.log(`📢 WebSocket: Notification emitted to user ${appointment.user_id}`);
+        console.log(`📢 WebSocket: Notification sent to user_${appointment.user_id}`);
       }
     }
     
-    res.json({ 
-      success: true, 
-      message: 'Appointment confirmed successfully'
-    });
+    res.json({ success: true, message: 'Appointment confirmed' });
     
   } catch (error) {
-    console.error('❌ Error confirming appointment:', error);
+    console.error('Error confirming appointment:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 },

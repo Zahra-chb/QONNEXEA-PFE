@@ -33,31 +33,47 @@ function App() {
   const [superAdminUser, setSuperAdminUser] = useState(null);
 
   // Session restoration
-  useEffect(() => {
+useEffect(() => {
+  const token = localStorage.getItem('token');
+  const userStr = localStorage.getItem('user');
+  
+  if (token && userStr) {
+    try {
+      const user = JSON.parse(userStr);
+      console.log('🔄 Session restored:', user.email, 'role:', user.role);
+      
+      if (user.role === 'super_admin') {
+        setSuperAdminUser(user);
+      } else if (user.role === 'admin' || user.role === 'counter_admin') {
+        setAdminUser(user);
+      } else if (user.role === 'employee') {
+        setEmployeeUser(user);
+      } else if (user.is_vip || user.role === 'vip_client') {
+        setVipUser(user);
+      }
+    } catch (e) {
+      console.error('Error:', e);
+    }
+  }
+}, []);
+
+// Dans App.js, après le useEffect existant
+useEffect(() => {
+  const handleStorageChange = () => {
     const token = localStorage.getItem('token');
     const userStr = localStorage.getItem('user');
     
-    if (token && userStr) {
-      try {
-        const user = JSON.parse(userStr);
-        
-        if (user.role === 'super_admin') {
-          setSuperAdminUser(user);
-        }
-        else if (user.role === 'admin' || user.role === 'counter_admin') {
-          setAdminUser(user);
-        }
-        else if (user.role === 'employee') {
-          setEmployeeUser(user);
-        }
-        else if (user.is_vip || user.role === 'vip_client' || (user.role === 'client' && user.is_vip === true)) {
-          setVipUser(user);
-        }
-      } catch (e) {
-        console.error('Error parsing user:', e);
-      }
+    if (!token || !userStr) {
+      setAdminUser(null);
+      setSuperAdminUser(null);
+      setEmployeeUser(null);
+      setVipUser(null);
     }
-  }, []);
+  };
+  
+  window.addEventListener('storage', handleStorageChange);
+  return () => window.removeEventListener('storage', handleStorageChange);
+}, []);
 
   // Handle logout for all roles
   const handleLogout = () => {
@@ -144,19 +160,22 @@ function App() {
 
           {/* ===== SUPER ADMIN ===== */}
           <Route path="/superadmin-login" element={<SuperAdminLogin />} />
-          <Route
-            path="/superadmin"
-            element={
-              superAdminUser ? (
-                <SuperAdminDashboard
-                  admin={superAdminUser}
-                  onLogout={handleLogout}
-                />
-              ) : (
-                <Navigate to="/superadmin-login" replace />
-              )
-            }
-          />
+          // frontend/src/App.js
+// Vérifiez que cette route existe (vers ligne 80-90)
+
+<Route
+  path="/superadmin"
+  element={
+    superAdminUser ? (
+      <SuperAdminDashboard
+        admin={superAdminUser}
+        onLogout={handleLogout}
+      />
+    ) : (
+      <Navigate to="/superadmin-login" replace />
+    )
+  }
+/>
 
           {/* ===== COUNTER ADMIN DASHBOARD (alias) ===== */}
           <Route

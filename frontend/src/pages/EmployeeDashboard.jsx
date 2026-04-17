@@ -96,38 +96,40 @@ const EmployeeDashboard = () => {
   };
 
   const loadQueueStatus = useCallback(async () => {
-    // ✅ Prevent infinite loop
-    if (loadingRef.current) return;
-    loadingRef.current = true;
+  try {
+    const token = localStorage.getItem('token');
     
-    try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${API_URL}/api/tickets/queue`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = await response.json();
-      
-      if (!isMounted.current) return;
-      
-      if (data.success && data.data) {
-        setQueueCount(data.data.total_waiting || 0);
-        const tickets = (data.data.next_tickets || []).map((ticket, index) => ({
-          id: ticket.id || `ticket-${index}`,
-          number: ticket.number,
-          service: ticket.service,
-          is_vip: ticket.is_vip || false,
-          ticket_type: ticket.ticket_type || 'virtual',
-          created_at: ticket.waiting_since || new Date().toISOString(),
-          status: ticket.status || 'waiting'
-        }));
-        setQueueList(tickets);
-      }
-    } catch (error) {
-      console.error('Error loading queue:', error);
-    } finally {
-      loadingRef.current = false;
+    // 1. Récupérer les statistiques du dashboard
+    const dashboardRes = await fetch(`${API_URL}/api/employee/dashboard`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    const dashboardData = await dashboardRes.json();
+    
+    if (dashboardData.success) {
+      setQueueCount(dashboardData.dashboard.stats.waiting_tickets || 0);
+      setTotalServed(dashboardData.dashboard.stats.served_today || 0);
     }
-  }, []);
+    
+    // 2. Récupérer la liste des tickets en attente (API publique)
+    const queueRes = await fetch(`${API_URL}/api/tickets/queue`);
+    const queueData = await queueRes.json();
+    
+    if (queueData.success && queueData.data) {
+      const tickets = (queueData.data.next_tickets || []).map((ticket, index) => ({
+        id: ticket.id || `ticket-${index}`,
+        number: ticket.number,
+        service: ticket.service,
+        is_vip: ticket.is_vip || false,
+        ticket_type: ticket.ticket_type || 'virtual',
+        created_at: ticket.waiting_since || new Date().toISOString(),
+        status: 'waiting'
+      }));
+      setQueueList(tickets);
+    }
+  } catch (error) {
+    console.error('Error loading queue:', error);
+  }
+}, [API_URL]);
 
   const loadEmployeeCounter = useCallback(async () => {
     if (!employee) return;
@@ -512,38 +514,21 @@ const EmployeeDashboard = () => {
         <div className="queue-list-section">
           <div className="queue-header">
             <h3>Queue List ({queueCount} waiting)</h3>
-            <button onClick={loadQueueStatus} className="refresh-btn">🔄 Refresh</button>
           </div>
-          {queueList.length > 0 ? (
-            <div className="queue-table-container">
-              <table className="queue-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>TICKET</th>
-                    <th>SERVICE</th>
-                    <th>TYPE</th>
-                    <th>VIP</th>
-                    <th>WAITING</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {queueList.map((ticket, index) => (
-                    <tr key={ticket.id || index} className={index === 0 ? 'next-ticket' : ''}>
-                      <td className="position-cell">{index + 1}</td>
-                      <td className="ticket-cell">{ticket.number}</td>
-                      <td><span className="service-badge">{getServiceFullName(ticket.service)}</span></td>
-                      <td>{getTicketTypeBadge(ticket.ticket_type)}</td>
-                      <td>{ticket.is_vip ? '⭐ VIP' : '—'}</td>
-                      <td className="time-cell">{formatWaitTime(ticket.created_at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="empty-queue">No tickets in queue</p>
-          )}
+         {queueList.length > 0 ? (
+  queueList.map((ticket, index) => (
+    <tr key={ticket.id || index}>
+      <td className="position-cell">{index + 1}</td>
+      <td className="ticket-cell">{ticket.number}</td>
+      <td><span className="service-badge">{getServiceFullName(ticket.service)}</span></td>
+      <td>{getTicketTypeBadge(ticket.ticket_type)}</td>
+      <td>{ticket.is_vip ? '⭐ VIP' : '—'}</td>
+      <td className="time-cell">{formatWaitTime(ticket.created_at)}</td>
+    </tr>
+  ))
+) : (
+  <tr><td colSpan="6" className="empty-queue">No tickets in queue</td></tr>
+)}
         </div>
       </div>
 

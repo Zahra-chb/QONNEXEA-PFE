@@ -5,18 +5,23 @@ import { API_URL } from '../config';
 
 const API_BASE = API_URL;
 
-// AGB Color Palette
+// Modern Color Palette - #2596be
 const colors = {
-  primary: '#0B2E59',      // Dark Blue
-  secondary: '#D71920',    // Red
-  primaryLight: '#1E5AA8',  // Light Blue
-  secondaryLight: '#FF6B6B', // Light Red
+  primary: '#2596be',      // Main Blue
+  primaryDark: '#1a7a9c',  // Darker Blue for hover
+  primaryLight: '#4aadcf', // Lighter Blue
+  secondary: '#D71920',    // Red (keeping as accent)
+  secondaryLight: '#FF6B6B',
   gray: '#F5F7FA',
   white: '#FFFFFF',
   dark: '#2C3E50',
   success: '#28A745',
   warning: '#FFC107',
-  danger: '#DC3545'
+  danger: '#DC3545',
+  info: '#17A2B8',
+  border: '#E9ECEF',
+  sidebarBg: '#1a1a2e',    // Dark modern sidebar
+  sidebarHover: '#2596be'
 };
 
 const SuperAdminDashboard = ({ admin, onLogout }) => {
@@ -27,6 +32,8 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
   const [counters, setCounters] = useState([]);
   const [users, setUsers] = useState([]);
   const [stats, setStats] = useState({});
+  const [logs, setLogs] = useState([]);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   
   // Modal states
   const [showModal, setShowModal] = useState(false);
@@ -42,6 +49,15 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
   });
 
   const getToken = () => localStorage.getItem('token') || localStorage.getItem('auth_token');
+
+  // Generate mock logs for demo
+  const generateMockLogs = () => [
+    { id: 1, type: 'success', message: 'New Agency Registered', detail: 'Crank Regionel Branch ID #ORAN-442 initialized by Admin: Salima K.', time: '2 min ago' },
+    { id: 2, type: 'info', message: 'Service Parameters Updated', detail: 'Wealth Management priority levels adjusted for tier-1 branches.', time: '15 min ago' },
+    { id: 3, type: 'warning', message: 'Security Audit Triggered', detail: 'Global audit of Branch Manager roles successfully completed.', time: '1 hour ago' },
+    { id: 4, type: 'success', message: 'System Backup Completed', detail: 'Daily backup of all queue data completed successfully.', time: '3 hours ago' },
+    { id: 5, type: 'info', message: 'New Counter Activated', detail: 'Counter #12 at Algiers Main branch is now online.', time: '5 hours ago' }
+  ];
 
   const loadAllData = useCallback(async () => {
     setLoading(true);
@@ -75,6 +91,8 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         counters: countersData.counters?.length || 0,
         users: usersData.data?.users?.length || 0
       });
+      
+      setLogs(generateMockLogs());
     } catch (err) {
       console.error('Error loading data:', err);
     }
@@ -147,7 +165,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
       const data = await response.json();
       if (data.success) { 
         setShowModal(false); 
-        await loadAllData(); // ✅ Refresh immediately after create/update
+        await loadAllData();
       }
       else setFormError(data.error || 'Error saving');
     } catch (err) { setFormError('Network error'); }
@@ -170,7 +188,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
       const data = await response.json();
       if (data.success) { 
         alert(`✅ ${type.charAt(0).toUpperCase() + type.slice(1)} deleted!`);
-        await loadAllData(); // ✅ Refresh immediately after delete
+        await loadAllData();
       }
       else alert(`❌ Error: ${data.error}`);
     } catch (err) { alert(`❌ Network error: ${err.message}`); }
@@ -195,61 +213,329 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
       const data = await response.json();
       if (data.success) { 
         alert(`✅ ${name} ${action}d!`);
-        await loadAllData(); // ✅ Refresh immediately after status change
+        await loadAllData();
       }
       else alert(`❌ Error: ${data.error}`);
     } catch (err) { alert(`❌ Network error: ${err.message}`); }
   };
 
-  // The rest of the component remains the same (renderDashboard, renderTable, renderModal, etc.)
-  // ... (keep all the existing render functions)
-  
-  // I'll include the complete render functions below
+  // Modern Dashboard Render
   const renderDashboard = () => (
-    <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '24px', marginBottom: '40px' }}>
-        <div style={{ background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryLight} 100%)`, borderRadius: '20px', padding: '24px', color: 'white' }}>
-          <div style={{ fontSize: '32px', marginBottom: '8px' }}>🏢</div>
-          <div style={{ fontSize: '28px', fontWeight: 'bold' }}>{stats.agencies || agencies.length}</div>
-          <div style={{ opacity: 0.8 }}>Agencies</div>
+    <div style={{ maxWidth: '1400px', margin: '0 auto' }}>
+      {/* Welcome Section */}
+      <div style={{ marginBottom: '32px' }}>
+        <h1 style={{ fontSize: '28px', fontWeight: '600', color: colors.dark, marginBottom: '8px' }}>
+          Welcome back, {admin?.first_name || 'Super Admin'}
+        </h1>
+        <p style={{ color: '#6C757D', fontSize: '14px' }}>
+          The global queue infrastructure is performing within optimal parameters. High traffic detected in the North Regional Hub.
+        </p>
+      </div>
+
+      {/* Stats Grid */}
+      <div style={{ 
+        display: 'grid', 
+        gridTemplateColumns: 'repeat(4, 1fr)', 
+        gap: '20px', 
+        marginBottom: '32px' 
+      }}>
+        <div style={{ 
+          background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryLight} 100%)`,
+          borderRadius: '20px', 
+          padding: '24px',
+          color: 'white',
+          boxShadow: '0 4px 15px rgba(37,150,190,0.2)'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+            <span style={{ fontSize: '13px', opacity: 0.9 }}>Total Agencies</span>
+            <span style={{ fontSize: '24px' }}>🏢</span>
+          </div>
+          <div style={{ fontSize: '36px', fontWeight: '700', marginBottom: '8px' }}>
+            {stats.agencies || agencies.length}
+          </div>
+          <div style={{ fontSize: '12px', opacity: 0.8 }}>
+            ▲ +2 this month
+          </div>
         </div>
-        <div style={{ background: `linear-gradient(135deg, ${colors.secondary} 0%, ${colors.secondaryLight} 100%)`, borderRadius: '20px', padding: '24px', color: 'white' }}>
-          <div style={{ fontSize: '32px', marginBottom: '8px' }}>⚙️</div>
-          <div style={{ fontSize: '28px', fontWeight: 'bold' }}>{stats.services || services.length}</div>
-          <div style={{ opacity: 0.8 }}>Services</div>
+
+        <div style={{ 
+          background: colors.white, 
+          borderRadius: '20px', 
+          padding: '24px',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
+          border: `1px solid ${colors.border}`
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+            <span style={{ fontSize: '13px', color: '#6C757D', fontWeight: '500' }}>Global Capacity</span>
+            <span style={{ fontSize: '24px' }}>📊</span>
+          </div>
+          <div style={{ fontSize: '36px', fontWeight: '700', color: colors.primary, marginBottom: '8px' }}>
+            85%
+          </div>
+          <div style={{ width: '100%', height: '6px', background: colors.gray, borderRadius: '3px', overflow: 'hidden' }}>
+            <div style={{ width: '85%', height: '100%', background: colors.primary, borderRadius: '3px' }} />
+          </div>
+          <div style={{ fontSize: '11px', color: '#6C757D', marginTop: '8px' }}>
+            at peak hours
+          </div>
         </div>
-        <div style={{ background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryLight} 100%)`, borderRadius: '20px', padding: '24px', color: 'white' }}>
-          <div style={{ fontSize: '32px', marginBottom: '8px' }}>🪟</div>
-          <div style={{ fontSize: '28px', fontWeight: 'bold' }}>{stats.counters || counters.length}</div>
-          <div style={{ opacity: 0.8 }}>Counters</div>
+
+        <div style={{ 
+          background: colors.white, 
+          borderRadius: '20px', 
+          padding: '24px',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
+          border: `1px solid ${colors.border}`
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+            <span style={{ fontSize: '13px', color: '#6C757D', fontWeight: '500' }}>Active Services</span>
+            <span style={{ fontSize: '24px' }}>⚙️</span>
+          </div>
+          <div style={{ fontSize: '36px', fontWeight: '700', color: colors.primary, marginBottom: '8px' }}>
+            {services.filter(s => s.is_active !== false).length}
+          </div>
+          <div style={{ fontSize: '12px', color: '#6C757D' }}>
+            across all branches
+          </div>
         </div>
-        <div style={{ background: `linear-gradient(135deg, ${colors.secondary} 0%, ${colors.secondaryLight} 100%)`, borderRadius: '20px', padding: '24px', color: 'white' }}>
-          <div style={{ fontSize: '32px', marginBottom: '8px' }}>👥</div>
-          <div style={{ fontSize: '28px', fontWeight: 'bold' }}>{stats.users || users.length}</div>
-          <div style={{ opacity: 0.8 }}>Users</div>
+
+        <div style={{ 
+          background: colors.white, 
+          borderRadius: '20px', 
+          padding: '24px',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
+          border: `1px solid ${colors.border}`
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+            <span style={{ fontSize: '13px', color: '#6C757D', fontWeight: '500' }}>System Online</span>
+            <span style={{ fontSize: '24px' }}>🟢</span>
+          </div>
+          <div style={{ fontSize: '24px', fontWeight: '700', color: colors.success, marginBottom: '4px' }}>
+            842 / 910
+          </div>
+          <div style={{ fontSize: '12px', color: colors.success, fontWeight: '500' }}>
+            92.5% ONLINE
+          </div>
+          <div style={{ fontSize: '11px', color: '#6C757D', marginTop: '8px' }}>
+            Regional Nodes Syncing (12/12)
+          </div>
+        </div>
+      </div>
+
+      {/* Two Column Layout */}
+      <div style={{ 
+        display: 'grid', 
+        gridTemplateColumns: '1fr 360px', 
+        gap: '24px',
+        marginBottom: '32px'
+      }}>
+        {/* Left Column - Infrastructure Logs */}
+        <div style={{ 
+          background: colors.white, 
+          borderRadius: '20px',
+          border: `1px solid ${colors.border}`,
+          overflow: 'hidden'
+        }}>
+          <div style={{ 
+            padding: '20px 24px', 
+            borderBottom: `1px solid ${colors.border}`,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
+          }}>
+            <div>
+              <h2 style={{ fontSize: '18px', fontWeight: '600', color: colors.dark, marginBottom: '4px' }}>
+                Infrastructure Logs
+              </h2>
+              <p style={{ fontSize: '12px', color: '#6C757D' }}>Real-time system events across network</p>
+            </div>
+            <button 
+              style={{ 
+                background: 'none', 
+                border: 'none', 
+                color: colors.primary, 
+                fontSize: '13px', 
+                cursor: 'pointer',
+                fontWeight: '500'
+              }}
+            >
+              View All Logs →
+            </button>
+          </div>
+          
+          <div style={{ padding: '8px 0' }}>
+            {logs.map(log => (
+              <div 
+                key={log.id} 
+                style={{ 
+                  padding: '16px 24px',
+                  borderBottom: `1px solid ${colors.border}`,
+                  transition: 'background 0.2s',
+                  cursor: 'pointer'
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.background = colors.gray}
+                onMouseLeave={(e) => e.currentTarget.style.background = 'white'}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
+                  <span style={{ 
+                    width: '8px', 
+                    height: '8px', 
+                    borderRadius: '50%', 
+                    background: log.type === 'success' ? colors.success : log.type === 'warning' ? colors.warning : colors.primary,
+                    display: 'inline-block'
+                  }} />
+                  <span style={{ fontWeight: '600', fontSize: '14px', color: colors.dark }}>
+                    {log.message}
+                  </span>
+                  <span style={{ fontSize: '11px', color: '#6C757D', marginLeft: 'auto' }}>
+                    {log.time}
+                  </span>
+                </div>
+                <p style={{ fontSize: '13px', color: '#6C757D', marginLeft: '20px' }}>
+                  {log.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Right Column - Management Shortcuts */}
+        <div style={{ 
+          background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryDark} 100%)`,
+          borderRadius: '20px',
+          padding: '24px',
+          color: 'white'
+        }}>
+          <h2 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '20px', opacity: 0.9 }}>
+            Management Shortcuts
+          </h2>
+          
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <button
+              onClick={() => openCreateModal('agency')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '14px',
+                padding: '16px 20px',
+                background: 'rgba(255,255,255,0.15)',
+                border: 'none',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                textAlign: 'left',
+                width: '100%',
+                color: 'white',
+                backdropFilter: 'blur(10px)'
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.25)'}
+              onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.15)'}
+            >
+              <span style={{ fontSize: '24px' }}>🏢</span>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: '600', marginBottom: '2px' }}>Register Agency</div>
+                <div style={{ fontSize: '12px', opacity: 0.8 }}>Expand network presence</div>
+              </div>
+              <span style={{ opacity: 0.7 }}>→</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('services')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '14px',
+                padding: '16px 20px',
+                background: 'rgba(255,255,255,0.15)',
+                border: 'none',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                textAlign: 'left',
+                width: '100%',
+                color: 'white',
+                backdropFilter: 'blur(10px)'
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.25)'}
+              onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.15)'}
+            >
+              <span style={{ fontSize: '24px' }}>⚙️</span>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: '600', marginBottom: '2px' }}>Global Services</div>
+                <div style={{ fontSize: '12px', opacity: 0.8 }}>Configure service SLAs</div>
+              </div>
+              <span style={{ opacity: 0.7 }}>→</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('users')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '14px',
+                padding: '16px 20px',
+                background: 'rgba(255,255,255,0.15)',
+                border: 'none',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                textAlign: 'left',
+                width: '100%',
+                color: 'white',
+                backdropFilter: 'blur(10px)'
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.25)'}
+              onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.15)'}
+            >
+              <span style={{ fontSize: '24px' }}>🛡️</span>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: '600', marginBottom: '2px' }}>Audit User Roles</div>
+                <div style={{ fontSize: '12px', opacity: 0.8 }}>Manage global permissions</div>
+              </div>
+              <span style={{ opacity: 0.7 }}>→</span>
+            </button>
+          </div>
+
+          <div style={{ 
+            marginTop: '24px', 
+            paddingTop: '20px', 
+            borderTop: '1px solid rgba(255,255,255,0.2)',
+            fontSize: '12px',
+            opacity: 0.8
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+              <span>👤</span>
+              <span>Super Admin - Global</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span>📍</span>
+              <span>Managing all branches worldwide</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   );
 
+  // Render table for other tabs
   const renderTable = (title, data, columns, type) => (
-    <div>
+    <div style={{ maxWidth: '1400px', margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '24px', color: colors.primary }}>{title}</h2>
-        <button onClick={() => openCreateModal(type)} style={{ background: colors.primary, color: 'white', border: 'none', padding: '12px 24px', borderRadius: '12px', cursor: 'pointer', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <h2 style={{ fontSize: '24px', color: colors.dark }}>{title}</h2>
+        <button onClick={() => openCreateModal(type)} style={{ background: colors.primary, color: 'white', border: 'none', padding: '10px 20px', borderRadius: '10px', cursor: 'pointer', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span>+</span> Add {type}
         </button>
       </div>
-      <div style={{ background: 'white', borderRadius: '20px', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
+      <div style={{ background: 'white', borderRadius: '20px', overflow: 'hidden', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', border: `1px solid ${colors.border}` }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: colors.gray, borderBottom: `2px solid ${colors.primary}` }}>
               {columns.map(col => <th key={col.key} style={{ textAlign: 'left', padding: '16px 20px', fontWeight: '600', color: colors.primary }}>{col.label}</th>)}
-            </tr>
+             </tr>
           </thead>
           <tbody>
-            {data.map((item, idx) => (
-              <tr key={item.id} style={{ borderBottom: '1px solid #e9ecef', transition: 'background 0.2s' }} onMouseEnter={(e) => e.currentTarget.style.background = colors.gray} onMouseLeave={(e) => e.currentTarget.style.background = 'white'}>
+            {data.map((item) => (
+              <tr key={item.id} style={{ borderBottom: `1px solid ${colors.border}`, transition: 'background 0.2s' }} onMouseEnter={(e) => e.currentTarget.style.background = colors.gray} onMouseLeave={(e) => e.currentTarget.style.background = 'white'}>
                 {columns.map(col => (
                   <td key={col.key} style={{ padding: '16px 20px', color: colors.dark }}>
                     {col.key === 'status' ? (
@@ -265,9 +551,9 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                         <button onClick={() => handleDelete(type, item.id, item.name || item.code || `${item.first_name} ${item.last_name}`)} style={{ background: colors.danger, color: 'white', border: 'none', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px' }}>Delete</button>
                       </div>
                     ) : col.render ? col.render(item) : item[col.key]}
-                  </td>
+                   </td>
                 ))}
-              </tr>
+               </tr>
             ))}
           </tbody>
         </table>
@@ -285,7 +571,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
       width: '100%',
       padding: '12px 16px',
       marginBottom: '16px',
-      border: `2px solid ${colors.gray}`,
+      border: `2px solid ${colors.border}`,
       borderRadius: '12px',
       fontSize: '14px',
       outline: 'none',
@@ -363,26 +649,95 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
   }
 
   const menuItems = [
-    { id: 'dashboard', label: '📊 Dashboard', count: null },
-    { id: 'agencies', label: '🏢 Agencies', count: agencies.length },
-    { id: 'services', label: '⚙️ Services', count: services.length },
-    { id: 'counters', label: '🪟 Counters', count: counters.length },
-    { id: 'users', label: '👥 Users', count: users.length }
+    { id: 'dashboard', label: 'Dashboard', icon: '📊', count: null },
+    { id: 'agencies', label: 'Agencies', icon: '🏢', count: agencies.length },
+    { id: 'services', label: 'Services', icon: '⚙️', count: services.length },
+    { id: 'counters', label: 'Counters', icon: '🪟', count: counters.length },
+    { id: 'users', label: 'Users', icon: '👥', count: users.length }
   ];
 
   return (
     <div style={{ minHeight: '100vh', background: colors.gray, display: 'flex' }}>
-      {/* Sidebar */}
-      <div style={{ width: '280px', background: colors.primary, color: 'white', padding: '32px 24px', position: 'fixed', height: '100vh', overflowY: 'auto' }}>
-        <div style={{ marginBottom: '40px', textAlign: 'center' }}>
-          <h1 style={{ fontSize: '28px', fontWeight: 'bold', color: 'white', marginBottom: '8px' }}>QONNEXA</h1>
-          <p style={{ fontSize: '12px', opacity: 0.7 }}>Enterprise Administration</p>
-          <div style={{ marginTop: '16px', padding: '12px', background: 'rgba(255,255,255,0.1)', borderRadius: '12px' }}>
-            <div style={{ fontSize: '14px', fontWeight: '600' }}>{admin?.first_name} {admin?.last_name}</div>
-            <div style={{ fontSize: '11px', opacity: 0.7 }}>Super Administrator</div>
-          </div>
+      {/* Modern Sidebar */}
+      <div style={{ 
+        width: sidebarCollapsed ? '80px' : '280px', 
+        background: colors.sidebarBg, 
+        color: 'white', 
+        padding: sidebarCollapsed ? '24px 16px' : '32px 24px',
+        position: 'fixed', 
+        height: '100vh', 
+        overflowY: 'auto',
+        transition: 'all 0.3s ease',
+        boxShadow: '4px 0 20px rgba(0,0,0,0.1)',
+        zIndex: 100
+      }}>
+        {/* Logo Section */}
+        <div style={{ 
+          marginBottom: '40px', 
+          textAlign: sidebarCollapsed ? 'center' : 'left',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: sidebarCollapsed ? 'center' : 'space-between'
+        }}>
+          {!sidebarCollapsed ? (
+            <>
+              <div>
+                <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: colors.primary, marginBottom: '4px' }}>QONNEXA</h1>
+                <p style={{ fontSize: '10px', opacity: 0.6 }}>Enterprise Administration</p>
+              </div>
+              <button 
+                onClick={() => setSidebarCollapsed(true)}
+                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', padding: '8px', cursor: 'pointer', color: 'white' }}
+              >
+                ◀
+              </button>
+            </>
+          ) : (
+            <>
+              <div>
+                <h1 style={{ fontSize: '20px', fontWeight: 'bold', color: colors.primary }}>Q</h1>
+              </div>
+              <button 
+                onClick={() => setSidebarCollapsed(false)}
+                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', padding: '8px', cursor: 'pointer', color: 'white', marginTop: '20px' }}
+              >
+                ▶
+              </button>
+            </>
+          )}
         </div>
         
+        {/* User Info */}
+        <div style={{ 
+          marginBottom: '32px', 
+          padding: sidebarCollapsed ? '12px' : '16px', 
+          background: 'rgba(37,150,190,0.15)', 
+          borderRadius: '16px',
+          textAlign: sidebarCollapsed ? 'center' : 'left',
+          border: `1px solid rgba(37,150,190,0.3)`
+        }}>
+          <div style={{ 
+            width: sidebarCollapsed ? '40px' : '50px', 
+            height: sidebarCollapsed ? '40px' : '50px', 
+            background: colors.primary, 
+            borderRadius: '12px', 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'center',
+            margin: sidebarCollapsed ? '0 auto 12px auto' : '0 0 12px 0',
+            fontSize: '24px'
+          }}>
+            👤
+          </div>
+          {!sidebarCollapsed && (
+            <>
+              <div style={{ fontWeight: '600', fontSize: '14px' }}>{admin?.first_name} {admin?.last_name}</div>
+              <div style={{ fontSize: '11px', opacity: 0.7, marginTop: '4px' }}>Super Administrator</div>
+            </>
+          )}
+        </div>
+        
+        {/* Navigation */}
         <nav>
           {menuItems.map(item => (
             <button
@@ -390,35 +745,66 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
               onClick={() => setActiveTab(item.id)}
               style={{
                 width: '100%',
-                padding: '12px 16px',
+                padding: sidebarCollapsed ? '12px' : '12px 16px',
                 marginBottom: '8px',
-                background: activeTab === item.id ? colors.secondary : 'transparent',
+                background: activeTab === item.id ? colors.primary : 'transparent',
                 border: 'none',
                 borderRadius: '12px',
                 color: 'white',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
+                justifyContent: sidebarCollapsed ? 'center' : 'space-between',
                 fontSize: '14px',
                 fontWeight: activeTab === item.id ? '600' : '400',
-                transition: 'all 0.2s'
+                transition: 'all 0.2s',
+                gap: sidebarCollapsed ? 0 : '12px'
               }}
-              onMouseEnter={(e) => { if (activeTab !== item.id) e.currentTarget.style.background = colors.secondaryLight; }}
+              onMouseEnter={(e) => { if (activeTab !== item.id) e.currentTarget.style.background = 'rgba(37,150,190,0.3)'; }}
               onMouseLeave={(e) => { if (activeTab !== item.id) e.currentTarget.style.background = 'transparent'; }}
             >
-              <span>{item.label}</span>
-              {item.count !== null && <span style={{ background: 'rgba(255,255,255,0.2)', padding: '2px 8px', borderRadius: '20px', fontSize: '12px' }}>{item.count}</span>}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <span style={{ fontSize: '18px' }}>{item.icon}</span>
+                {!sidebarCollapsed && <span>{item.label}</span>}
+              </div>
+              {!sidebarCollapsed && item.count !== null && (
+                <span style={{ background: 'rgba(255,255,255,0.2)', padding: '2px 8px', borderRadius: '20px', fontSize: '11px' }}>{item.count}</span>
+              )}
             </button>
           ))}
-          <button onClick={onLogout} style={{ width: '100%', padding: '12px 16px', marginTop: '24px', background: colors.secondary, border: 'none', borderRadius: '12px', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: '500' }}>
-            <span>🚪</span> Logout
+          <button 
+            onClick={onLogout} 
+            style={{
+              width: '100%',
+              padding: sidebarCollapsed ? '12px' : '12px 16px',
+              marginTop: '24px',
+              background: colors.danger,
+              border: 'none',
+              borderRadius: '12px',
+              color: 'white',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+              gap: '12px',
+              fontSize: '14px',
+              fontWeight: '500',
+              transition: 'all 0.2s'
+            }}
+          >
+            <span>🚪</span>
+            {!sidebarCollapsed && <span>Logout</span>}
           </button>
         </nav>
       </div>
       
       {/* Main Content */}
-      <div style={{ marginLeft: '280px', flex: 1, padding: '40px' }}>
+      <div style={{ 
+        marginLeft: sidebarCollapsed ? '80px' : '280px', 
+        flex: 1, 
+        padding: '32px 40px',
+        transition: 'margin-left 0.3s ease'
+      }}>
         {activeTab === 'dashboard' && renderDashboard()}
         {activeTab === 'agencies' && renderTable('Agencies', agencies, [
           { key: 'code', label: 'Code' },

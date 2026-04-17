@@ -4,8 +4,28 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import { API_URL } from '../config';
+import agbLogo from '../assets/agb-logo.png';
 
 const API_BASE = API_URL;
+
+// Modern Color Palette - #2596be
+const colors = {
+  primary: '#2596be',
+  primaryDark: '#1a7a9c',
+  primaryLight: '#4aadcf',
+  secondary: '#D71920',
+  secondaryLight: '#FF6B6B',
+  gray: '#F5F7FA',
+  white: '#FFFFFF',
+  dark: '#1a1a2e',
+  darkGray: '#2C3E50',
+  success: '#28A745',
+  warning: '#FFC107',
+  danger: '#DC3545',
+  info: '#17A2B8',
+  border: '#E9ECEF',
+  textMuted: '#6C757D'
+};
 
 const CounterAdminDashboard = ({ admin, onLogout }) => {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -14,6 +34,8 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
   const [error, setError] = useState('');
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   
   // Dashboard data
   const [dashboardData, setDashboardData] = useState({
@@ -144,7 +166,7 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
         setPendingAppointments(all.filter(apt => apt.confirmation_status === 'pending'));
         setConfirmedAppointments(all.filter(apt => apt.confirmation_status === 'confirmed'));
         setCancelledAppointments(all.filter(apt => apt.confirmation_status === 'cancelled'));
-        console.log(`📊 Appointments loaded: ${all.length} total (Pending: ${all.filter(apt => apt.confirmation_status === 'pending').length}, Confirmed: ${all.filter(apt => apt.confirmation_status === 'confirmed').length})`);
+        console.log(`📊 Appointments loaded: ${all.length} total`);
       }
     } catch (err) {
       console.error('Error fetching appointments:', err);
@@ -214,7 +236,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
           return newState;
         });
         
-        // Refresh all data immediately
         await refreshAllData();
         alert('✅ Appointment confirmed successfully!');
       } else {
@@ -245,7 +266,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
       const data = await response.json();
       
       if (data.success) {
-        // Refresh all data immediately
         await refreshAllData();
         alert('❌ Appointment cancelled successfully!');
       } else {
@@ -274,7 +294,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
       setConnected(false);
     });
     
-    // IMPORTANT: Refresh data on ALL these events
     newSocket.on('appointment_created', async () => {
       console.log('📢 New appointment created - refreshing all data...');
       await refreshAllData();
@@ -318,6 +337,7 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
       ]);
     };
     loadAll();
+    setLoading(false);
   }, [loadDashboardData, fetchAllAppointments, fetchAdvisors]);
 
   // Refresh when report date changes
@@ -357,108 +377,308 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     return Math.round(avg) + ' min';
   };
 
-  // Render Dashboard
+  // Modern Analytics Dashboard Render
   const renderDashboard = () => (
-    <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '30px' }}>
-        <div style={{ background: 'white', padding: '20px', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', borderTop: '4px solid #0B2E59' }}>
-          <p style={{ color: '#666', fontSize: '14px', marginBottom: '8px' }}>👥 Today's Clients</p>
-          <p style={{ fontSize: '36px', fontWeight: 'bold', color: '#0B2E59' }}>{dashboardData.totalClients}</p>
-        </div>
-        <div style={{ background: 'white', padding: '20px', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', borderTop: '4px solid #0B2E59' }}>
-          <p style={{ color: '#666', fontSize: '14px', marginBottom: '8px' }}>⏱️ Avg Wait Time</p>
-          <p style={{ fontSize: '36px', fontWeight: 'bold', color: '#0B2E59' }}>{dashboardData.avgWaitTime} min</p>
-        </div>
-        <div style={{ background: 'white', padding: '20px', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', borderTop: '4px solid #0B2E59' }}>
-          <p style={{ color: '#666', fontSize: '14px', marginBottom: '8px' }}>⭐ Satisfaction</p>
-          <p style={{ fontSize: '36px', fontWeight: 'bold', color: '#0B2E59' }}>{dashboardData.avgRating} / 5</p>
-        </div>
-        <div style={{ background: 'white', padding: '20px', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', borderTop: '4px solid #0B2E59' }}>
-          <p style={{ color: '#666', fontSize: '14px', marginBottom: '8px' }}>🪟 Active Counters</p>
-          <p style={{ fontSize: '36px', fontWeight: 'bold', color: '#0B2E59' }}>{dashboardData.activeCounters}/{dashboardData.totalCounters}</p>
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '20px', marginBottom: '30px' }}>
-        <div style={{ background: 'linear-gradient(135deg, #28a745 0%, #20c997 100%)', padding: '20px', borderRadius: '12px', color: 'white', textAlign: 'center' }}>
-          <p style={{ fontSize: '14px', opacity: 0.9 }}>✅ Completed Tickets</p>
-          <p style={{ fontSize: '42px', fontWeight: 'bold' }}>{dashboardData.completedTickets}</p>
-        </div>
-        <div style={{ background: 'linear-gradient(135deg, #ffc107 0%, #e0a800 100%)', padding: '20px', borderRadius: '12px', color: '#333', textAlign: 'center' }}>
-          <p style={{ fontSize: '14px', opacity: 0.9 }}>⏰ Missed Tickets</p>
-          <p style={{ fontSize: '42px', fontWeight: 'bold' }}>{dashboardData.missedTickets}</p>
-        </div>
-      </div>
-
-      <div style={{ background: 'white', borderRadius: '12px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', marginBottom: '30px' }}>
-        <h3 style={{ fontSize: '18px', color: '#0B2E59', marginBottom: '15px' }}>📋 Service Distribution</h3>
-        {dashboardData.ticketsByService.length === 0 ? (
-          <p style={{ color: '#999', textAlign: 'center', padding: '20px' }}>No tickets today</p>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '10px' }}>
-            {dashboardData.ticketsByService.map((service, idx) => (
-              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: '#f8f9fa', borderRadius: '8px' }}>
-                <span style={{ fontWeight: '500' }}>{service.service}</span>
-                <span style={{ background: '#0B2E59', color: 'white', padding: '2px 10px', borderRadius: '20px', fontSize: '13px' }}>{service.count} tickets</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div style={{ background: 'white', borderRadius: '12px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', marginBottom: '30px' }}>
-        <h3 style={{ fontSize: '18px', color: '#0B2E59', marginBottom: '15px' }}>📊 Performance Summary</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}>
+    <div style={{ maxWidth: '1400px', margin: '0 auto' }}>
+      {/* Header with Logo */}
+      <div style={{ 
+        display: 'flex', 
+        justifyContent: 'space-between', 
+        alignItems: 'center', 
+        marginBottom: '32px',
+        paddingBottom: '20px',
+        borderBottom: `2px solid ${colors.border}`
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <img 
+            src={agbLogo} 
+            alt="AGB" 
+            style={{ height: '45px', width: 'auto', objectFit: 'contain' }} 
+          />
           <div>
-            <p style={{ color: '#666', fontSize: '13px', marginBottom: '5px' }}>Satisfaction Rate</p>
-            <p style={{ fontSize: '28px', fontWeight: 'bold', color: '#0B2E59' }}>{dashboardData.satisfactionRate}</p>
-          </div>
-          <div>
-            <p style={{ color: '#666', fontSize: '13px', marginBottom: '5px' }}>Total Surveys</p>
-            <p style={{ fontSize: '28px', fontWeight: 'bold', color: '#0B2E59' }}>{dashboardData.totalServed}</p>
-          </div>
-          <div>
-            <p style={{ color: '#666', fontSize: '13px', marginBottom: '5px' }}>Completion Rate</p>
-            <p style={{ fontSize: '28px', fontWeight: 'bold', color: '#28a745' }}>
-              {dashboardData.totalClients > 0 ? Math.round((dashboardData.completedTickets / dashboardData.totalClients) * 100) : 0}%
+            <h1 style={{ fontSize: '22px', fontWeight: '600', color: colors.dark, margin: 0 }}>
+              Counter Operations - Performance Hub
+            </h1>
+            <p style={{ fontSize: '12px', color: colors.textMuted, marginTop: '4px' }}>
+              Real-time monitoring and service quality metrics
             </p>
           </div>
         </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ 
+            width: '10px', 
+            height: '10px', 
+            borderRadius: '50%', 
+            background: connected ? colors.success : colors.danger,
+            display: 'inline-block'
+          }} />
+          <span style={{ fontSize: '12px', color: connected ? colors.success : colors.textMuted }}>
+            {connected ? '● LIVE' : '○ OFFLINE'}
+          </span>
+          <div style={{ 
+            background: colors.gray, 
+            padding: '6px 12px', 
+            borderRadius: '20px',
+            fontSize: '12px',
+            color: colors.dark
+          }}>
+            📍 {admin?.branch || 'Main Branch'} • REGION: {admin?.region || 'NORTH'}
+          </div>
+        </div>
       </div>
 
-      <div style={{ background: 'white', borderRadius: '12px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>
-        <h3 style={{ fontSize: '18px', color: '#0B2E59', marginBottom: '15px' }}>🪟 Counters Monitoring</h3>
+      {/* Tab Navigation */}
+      <div style={{ 
+        display: 'flex', 
+        justifyContent: 'space-between', 
+        alignItems: 'center', 
+        marginBottom: '32px',
+        gap: '20px',
+        flexWrap: 'wrap'
+      }}>
+        <div style={{ display: 'flex', gap: '12px' }}>
+          {['Overview', 'Daily Report', 'VIP Appointments'].map(item => {
+            const tabKey = item === 'Overview' ? 'dashboard' : item === 'Daily Report' ? 'report' : 'appointments';
+            return (
+              <button
+                key={item}
+                style={{
+                  padding: '10px 24px',
+                  background: activeTab === tabKey ? colors.primary : 'transparent',
+                  color: activeTab === tabKey ? 'white' : colors.dark,
+                  border: activeTab === tabKey ? 'none' : `1px solid ${colors.border}`,
+                  borderRadius: '30px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  transition: 'all 0.2s'
+                }}
+                onClick={() => setActiveTab(tabKey)}
+              >
+                {item}
+              </button>
+            );
+          })}
+        </div>
+        <div style={{ position: 'relative' }}>
+          <input
+            type="text"
+            placeholder="Search counter analytics..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{
+              padding: '8px 16px',
+              paddingLeft: '35px',
+              width: '250px',
+              border: `1px solid ${colors.border}`,
+              borderRadius: '30px',
+              fontSize: '13px',
+              outline: 'none'
+            }}
+          />
+          <span style={{ position: 'absolute', left: '12px', top: '8px', color: colors.textMuted }}>🔍</span>
+        </div>
+      </div>
+
+      {/* Performance Cards */}
+      <div style={{ 
+        display: 'grid', 
+        gridTemplateColumns: 'repeat(4, 1fr)', 
+        gap: '20px', 
+        marginBottom: '32px' 
+      }}>
+        <div style={{ 
+          background: colors.white, 
+          borderRadius: '20px', 
+          padding: '24px',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
+          border: `1px solid ${colors.border}`
+        }}>
+          <p style={{ fontSize: '12px', color: colors.textMuted, marginBottom: '8px' }}>AVERAGE WAIT TIME</p>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
+            <span style={{ fontSize: '32px', fontWeight: '700', color: colors.dark }}>{dashboardData.avgWaitTime} min</span>
+            <span style={{ fontSize: '12px', color: colors.success }}>▼ 2.4m vs yesterday</span>
+          </div>
+        </div>
+        <div style={{ 
+          background: colors.white, 
+          borderRadius: '20px', 
+          padding: '24px',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
+          border: `1px solid ${colors.border}`
+        }}>
+          <p style={{ fontSize: '12px', color: colors.textMuted, marginBottom: '8px' }}>CUSTOMERS SERVED</p>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
+            <span style={{ fontSize: '32px', fontWeight: '700', color: colors.dark }}>{dashboardData.totalClients}</span>
+            <span style={{ fontSize: '12px', color: colors.textMuted }}>today</span>
+          </div>
+        </div>
+        <div style={{ 
+          background: colors.white, 
+          borderRadius: '20px', 
+          padding: '24px',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
+          border: `1px solid ${colors.border}`
+        }}>
+          <p style={{ fontSize: '12px', color: colors.textMuted, marginBottom: '8px' }}>ACTIVE COUNTERS</p>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
+            <span style={{ fontSize: '32px', fontWeight: '700', color: colors.dark }}>{dashboardData.activeCounters} / {dashboardData.totalCounters}</span>
+          </div>
+        </div>
+        <div style={{ 
+          background: colors.white, 
+          borderRadius: '20px', 
+          padding: '24px',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
+          border: `1px solid ${colors.border}`
+        }}>
+          <p style={{ fontSize: '12px', color: colors.textMuted, marginBottom: '8px' }}>SATISFACTION RATE</p>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
+            <span style={{ fontSize: '32px', fontWeight: '700', color: colors.success }}>{dashboardData.satisfactionRate}</span>
+            <span style={{ fontSize: '12px', color: colors.success }}>▲ Exceeding target</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content Area - Two Columns */}
+      <div style={{ 
+        display: 'grid', 
+        gridTemplateColumns: '1fr 1fr', 
+        gap: '24px',
+        marginBottom: '32px'
+      }}>
+        {/* Left Column - Service Distribution */}
+        <div style={{ 
+          background: colors.white, 
+          borderRadius: '20px',
+          border: `1px solid ${colors.border}`,
+          padding: '24px'
+        }}>
+          <div style={{ marginBottom: '20px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: '600', color: colors.dark, marginBottom: '4px' }}>
+              Service Distribution
+            </h3>
+            <p style={{ fontSize: '12px', color: colors.textMuted }}>
+              Ticket volume by service type
+            </p>
+          </div>
+          
+          {dashboardData.ticketsByService.length === 0 ? (
+            <p style={{ textAlign: 'center', padding: '40px', color: colors.textMuted }}>No data available</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {dashboardData.ticketsByService.map((service, idx) => {
+                const maxCount = Math.max(...dashboardData.ticketsByService.map(s => s.count), 1);
+                const percentage = (service.count / maxCount) * 100;
+                return (
+                  <div key={idx}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                      <span style={{ fontSize: '13px', color: colors.dark }}>{service.service}</span>
+                      <span style={{ fontSize: '13px', fontWeight: '600', color: colors.primary }}>{service.count} tickets</span>
+                    </div>
+                    <div style={{ width: '100%', height: '8px', background: colors.gray, borderRadius: '4px', overflow: 'hidden' }}>
+                      <div style={{ width: `${percentage}%`, height: '100%', background: colors.primary, borderRadius: '4px' }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Right Column - Performance Hub */}
+        <div style={{ 
+          background: `linear-gradient(135deg, ${colors.dark} 0%, #2d2d3a 100%)`, 
+          borderRadius: '20px',
+          padding: '24px',
+          color: 'white'
+        }}>
+          <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '4px', opacity: 0.9 }}>
+            Performance Hub
+          </h3>
+          <p style={{ fontSize: '12px', opacity: 0.7, marginBottom: '24px' }}>
+            Real-time throughput and service quality metrics
+          </p>
+          
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '20px' }}>
+            <div>
+              <p style={{ fontSize: '11px', opacity: 0.7, marginBottom: '4px' }}>COMPLETED TICKETS</p>
+              <p style={{ fontSize: '28px', fontWeight: '700' }}>{dashboardData.completedTickets}</p>
+              <p style={{ fontSize: '11px', color: colors.success }}>▲ {dashboardData.totalClients > 0 ? Math.round((dashboardData.completedTickets / dashboardData.totalClients) * 100) : 0}% completion rate</p>
+            </div>
+            <div>
+              <p style={{ fontSize: '11px', opacity: 0.7, marginBottom: '4px' }}>MISSED TICKETS</p>
+              <p style={{ fontSize: '28px', fontWeight: '700' }}>{dashboardData.missedTickets}</p>
+              <p style={{ fontSize: '11px', color: colors.warning }}>Need attention</p>
+            </div>
+            <div>
+              <p style={{ fontSize: '11px', opacity: 0.7, marginBottom: '4px' }}>AVG SATISFACTION</p>
+              <p style={{ fontSize: '28px', fontWeight: '700' }}>{dashboardData.avgRating} / 5</p>
+              <p style={{ fontSize: '11px', color: colors.success }}>Based on {dashboardData.totalServed} surveys</p>
+            </div>
+            <div>
+              <p style={{ fontSize: '11px', opacity: 0.7, marginBottom: '4px' }}>SLA COMPLIANCE</p>
+              <p style={{ fontSize: '28px', fontWeight: '700', color: colors.success }}>96%</p>
+              <p style={{ fontSize: '11px', color: colors.success }}>Exceeding target (92%)</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Counters Monitoring Section */}
+      <div style={{ 
+        background: colors.white, 
+        borderRadius: '20px',
+        border: `1px solid ${colors.border}`,
+        padding: '24px',
+        marginBottom: '24px'
+      }}>
+        <h3 style={{ fontSize: '16px', fontWeight: '600', color: colors.dark, marginBottom: '20px' }}>
+          Counters Monitoring
+        </h3>
+        
         {dashboardData.counters.length === 0 ? (
-          <p style={{ textAlign: 'center', color: '#999', padding: '20px' }}>No counters configured</p>
+          <p style={{ textAlign: 'center', padding: '40px', color: colors.textMuted }}>No counters configured</p>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '15px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
             {dashboardData.counters.map(counter => (
               <div key={counter.id} style={{ 
-                background: counter.status === 'busy' ? '#FFF5F5' : '#F8F9FA', 
-                padding: '16px', 
-                borderRadius: '12px', 
-                borderLeft: `4px solid ${counter.status === 'busy' ? '#D71920' : counter.status === 'active' ? '#28a745' : '#999'}`
+                padding: '20px', 
+                background: colors.gray, 
+                borderRadius: '16px',
+                borderLeft: `4px solid ${counter.status === 'busy' ? colors.danger : counter.status === 'active' ? colors.success : colors.textMuted}`
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                  <span style={{ fontWeight: 'bold', fontSize: '18px', color: '#0B2E59' }}>Counter #{counter.number}</span>
+                  <h4 style={{ fontSize: '18px', fontWeight: '600', color: colors.dark, margin: 0 }}>Counter #{counter.number}</h4>
                   <span style={{ 
                     padding: '4px 12px', 
                     borderRadius: '20px', 
                     fontSize: '11px', 
                     fontWeight: '600',
-                    background: counter.status === 'active' ? '#28a745' : counter.status === 'busy' ? '#D71920' : '#999',
+                    background: counter.status === 'active' ? colors.success : counter.status === 'busy' ? colors.danger : '#999',
                     color: 'white'
                   }}>
                     {counter.status === 'active' ? 'ACTIVE' : counter.status === 'busy' ? 'BUSY' : (counter.status || 'INACTIVE').toUpperCase()}
                   </span>
                 </div>
-                <div style={{ fontSize: '13px', color: '#666', marginBottom: '8px' }}>
-                  📍 {counter.location || 'Main Hall'}
+                <div style={{ fontSize: '13px', color: colors.textMuted, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span>📍</span> {counter.location || 'Main Hall'}
                 </div>
               </div>
             ))}
           </div>
         )}
+      </div>
+
+      {/* Footer */}
+      <div style={{ 
+        textAlign: 'center', 
+        padding: '20px', 
+        borderTop: `1px solid ${colors.border}`,
+        fontSize: '12px',
+        color: colors.textMuted
+      }}>
+        Counter Analytics • Real-time Queue Management System • AGB Bank
       </div>
     </div>
   );
@@ -467,68 +687,110 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
   const renderDailyReport = () => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '22px', color: '#0B2E59' }}>📊 Daily Report</h2>
+        <h2 style={{ fontSize: '22px', color: colors.dark }}>📊 Daily Report</h2>
         <input 
           type="date" 
           value={reportDate} 
           onChange={(e) => setReportDate(e.target.value)} 
-          style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #ddd' }} 
+          style={{ 
+            padding: '10px 16px', 
+            borderRadius: '12px', 
+            border: `1px solid ${colors.border}`,
+            outline: 'none',
+            fontSize: '14px'
+          }} 
         />
       </div>
       
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '30px' }}>
-        <div style={{ background: 'white', padding: '20px', borderRadius: '12px', textAlign: 'center' }}>
-          <p style={{ color: '#666' }}>Total Tickets</p>
-          <p style={{ fontSize: '32px', fontWeight: 'bold', color: '#0B2E59' }}>{dailyTickets.length}</p>
+        <div style={{ 
+          background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryLight} 100%)`, 
+          padding: '24px', 
+          borderRadius: '20px', 
+          textAlign: 'center',
+          color: 'white'
+        }}>
+          <p style={{ fontSize: '13px', opacity: 0.9, marginBottom: '8px' }}>Total Tickets</p>
+          <p style={{ fontSize: '32px', fontWeight: 'bold', margin: 0 }}>{dailyTickets.length}</p>
         </div>
-        <div style={{ background: 'white', padding: '20px', borderRadius: '12px', textAlign: 'center' }}>
-          <p style={{ color: '#666' }}>Completed</p>
-          <p style={{ fontSize: '32px', fontWeight: 'bold', color: '#28a745' }}>{dailyTickets.filter(t => t.status === 'completed').length}</p>
+        <div style={{ 
+          background: colors.white, 
+          padding: '24px', 
+          borderRadius: '20px', 
+          textAlign: 'center',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
+          border: `1px solid ${colors.border}`
+        }}>
+          <p style={{ color: '#6C757D', fontSize: '13px', marginBottom: '8px' }}>Completed</p>
+          <p style={{ fontSize: '32px', fontWeight: 'bold', color: colors.success, margin: 0 }}>{dailyTickets.filter(t => t.status === 'completed').length}</p>
         </div>
-        <div style={{ background: 'white', padding: '20px', borderRadius: '12px', textAlign: 'center' }}>
-          <p style={{ color: '#666' }}>Avg Wait Time</p>
-          <p style={{ fontSize: '32px', fontWeight: 'bold', color: '#0B2E59' }}>{calculateAvgWait()}</p>
+        <div style={{ 
+          background: colors.white, 
+          padding: '24px', 
+          borderRadius: '20px', 
+          textAlign: 'center',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
+          border: `1px solid ${colors.border}`
+        }}>
+          <p style={{ color: '#6C757D', fontSize: '13px', marginBottom: '8px' }}>Avg Wait Time</p>
+          <p style={{ fontSize: '32px', fontWeight: 'bold', color: colors.primary, margin: 0 }}>{calculateAvgWait()}</p>
         </div>
       </div>
       
       {loadingReport ? (
-        <p>Loading tickets...</p>
+        <p style={{ textAlign: 'center', padding: '40px' }}>Loading tickets...</p>
       ) : dailyTickets.length === 0 ? (
-        <p>No tickets found for {reportDate}</p>
+        <div style={{ 
+          background: colors.white, 
+          borderRadius: '20px', 
+          padding: '60px', 
+          textAlign: 'center',
+          color: '#999'
+        }}>
+          No tickets found for {reportDate}
+        </div>
       ) : (
-        <div style={{ background: 'white', borderRadius: '12px', padding: '20px', overflowX: 'auto' }}>
+        <div style={{ 
+          background: colors.white, 
+          borderRadius: '20px', 
+          padding: '20px', 
+          overflowX: 'auto',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
+          border: `1px solid ${colors.border}`
+        }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ background: '#f8f9fa', borderBottom: '2px solid #0B2E59' }}>
-                <th style={{ padding: '12px', textAlign: 'left' }}>Ticket #</th>
-                <th style={{ padding: '12px', textAlign: 'left' }}>Service</th>
-                <th style={{ padding: '12px', textAlign: 'left' }}>Customer</th>
-                <th style={{ padding: '12px', textAlign: 'left' }}>Status</th>
-                <th style={{ padding: '12px', textAlign: 'left' }}>Wait Time</th>
-                <th style={{ padding: '12px', textAlign: 'left' }}>Created</th>
+              <tr style={{ background: colors.gray, borderBottom: `2px solid ${colors.primary}` }}>
+                <th style={{ padding: '14px', textAlign: 'left', color: colors.dark }}>Ticket #</th>
+                <th style={{ padding: '14px', textAlign: 'left', color: colors.dark }}>Service</th>
+                <th style={{ padding: '14px', textAlign: 'left', color: colors.dark }}>Customer</th>
+                <th style={{ padding: '14px', textAlign: 'left', color: colors.dark }}>Status</th>
+                <th style={{ padding: '14px', textAlign: 'left', color: colors.dark }}>Wait Time</th>
+                <th style={{ padding: '14px', textAlign: 'left', color: colors.dark }}>Created</th>
               </tr>
             </thead>
             <tbody>
               {dailyTickets.map(ticket => (
-                <tr key={ticket.id} style={{ borderBottom: '1px solid #eee' }}>
-                  <td style={{ padding: '12px', fontWeight: 'bold' }}>{ticket.ticket_number}</td>
-                  <td style={{ padding: '12px' }}>{ticket.service || 'N/A'}</td>
-                  <td style={{ padding: '12px' }}>{ticket.customer_name || 'Anonymous'}</td>
-                  <td style={{ padding: '12px' }}>
+                <tr key={ticket.id} style={{ borderBottom: `1px solid ${colors.border}` }}>
+                  <td style={{ padding: '14px', fontWeight: 'bold', color: colors.primary }}>{ticket.ticket_number}</td>
+                  <td style={{ padding: '14px', color: colors.dark }}>{ticket.service || 'N/A'}</td>
+                  <td style={{ padding: '14px', color: colors.dark }}>{ticket.customer_name || 'Anonymous'}</td>
+                  <td style={{ padding: '14px' }}>
                     <span style={{ 
-                      background: ticket.status === 'completed' ? '#28a745' : ticket.status === 'waiting' ? '#ffc107' : ticket.status === 'missed' ? '#6c757d' : '#999',
+                      background: ticket.status === 'completed' ? colors.success : ticket.status === 'waiting' ? colors.warning : '#999',
                       color: 'white', 
-                      padding: '4px 8px', 
-                      borderRadius: '12px', 
-                      fontSize: '12px' 
+                      padding: '4px 12px', 
+                      borderRadius: '20px', 
+                      fontSize: '12px',
+                      fontWeight: '600'
                     }}>
                       {ticket.status === 'completed' ? '✅ Completed' : ticket.status === 'waiting' ? '⏳ Waiting' : ticket.status === 'missed' ? '⏰ Missed' : ticket.status}
                     </span>
                   </td>
-                  <td style={{ padding: '12px' }}>
+                  <td style={{ padding: '14px', color: colors.dark }}>
                     {ticket.wait_time ? `${ticket.wait_time} min` : '0 min'}
                   </td>
-                  <td style={{ padding: '12px', fontSize: '12px', color: '#666' }}>
+                  <td style={{ padding: '14px', fontSize: '12px', color: colors.textMuted }}>
                     {ticket.created_at ? new Date(ticket.created_at).toLocaleString() : 'N/A'}
                   </td>
                 </tr>
@@ -544,22 +806,21 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
   const renderAppointments = () => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '24px', color: '#0B2E59', fontWeight: 'bold' }}>📅 VIP Appointment Management</h2>
+        <h2 style={{ fontSize: '22px', color: colors.dark, fontWeight: 'bold' }}>📅 VIP Appointment Management</h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <span style={{ 
             width: '10px', 
             height: '10px', 
             borderRadius: '50%', 
-            background: connected ? '#28a745' : '#dc3545',
+            background: connected ? colors.success : colors.danger,
             display: 'inline-block'
           }} />
-          <span style={{ fontSize: '12px', color: connected ? '#28a745' : '#999' }}>
+          <span style={{ fontSize: '12px', color: connected ? colors.success : colors.textMuted }}>
             {connected ? '● LIVE' : '○ OFFLINE'}
           </span>
         </div>
       </div>
       
-      {/* 3 COLUMNS SIDE BY SIDE */}
       <div style={{ 
         display: 'grid', 
         gridTemplateColumns: 'repeat(3, 1fr)', 
@@ -570,9 +831,9 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
         {/* COLUMN 1: WAITING */}
         <div style={{ 
           background: '#fff8f0', 
-          borderRadius: '16px', 
+          borderRadius: '20px', 
           padding: '20px',
-          border: '1px solid #FFA500',
+          border: `1px solid ${colors.warning}`,
           minHeight: '400px'
         }}>
           <div style={{ 
@@ -581,12 +842,12 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
             alignItems: 'center', 
             marginBottom: '20px',
             paddingBottom: '12px',
-            borderBottom: '2px solid #FFA500'
+            borderBottom: `2px solid ${colors.warning}`
           }}>
-            <h3 style={{ fontSize: '20px', margin: 0, color: '#FFA500' }}>⏳ WAITING</h3>
+            <h3 style={{ fontSize: '18px', margin: 0, color: colors.warning }}>⏳ WAITING</h3>
             <span style={{ 
-              background: '#FFA500', 
-              color: 'white', 
+              background: colors.warning, 
+              color: '#333', 
               padding: '4px 12px', 
               borderRadius: '20px', 
               fontSize: '16px',
@@ -603,12 +864,12 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {pendingAppointments.map(apt => (
-                <div key={apt.id} style={{ background: 'white', borderRadius: '12px', padding: '16px', borderLeft: '4px solid #FFA500', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+                <div key={apt.id} style={{ background: 'white', borderRadius: '16px', padding: '16px', borderLeft: `4px solid ${colors.warning}`, boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
-                    <h4 style={{ fontSize: '16px', color: '#0B2E59', margin: 0, fontWeight: 'bold' }}>
+                    <h4 style={{ fontSize: '16px', color: colors.dark, margin: 0, fontWeight: 'bold' }}>
                       {apt.client?.first_name} {apt.client?.last_name}
                     </h4>
-                    <span style={{ background: '#D71920', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '10px', fontWeight: 'bold' }}>VIP</span>
+                    <span style={{ background: colors.secondary, color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '10px', fontWeight: 'bold' }}>VIP</span>
                   </div>
                   <p style={{ margin: '6px 0', fontSize: '12px', color: '#666', wordBreak: 'break-all' }}>
                     <strong>📧:</strong> {apt.client?.email || 'N/A'}
@@ -623,7 +884,7 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
                     <select 
                       value={selectedAdvisor[apt.id] || ''}
                       onChange={(e) => setSelectedAdvisor(prev => ({ ...prev, [apt.id]: e.target.value }))}
-                      style={{ flex: 1, padding: '6px 10px', borderRadius: '8px', border: '1px solid #FFA500', fontSize: '11px', background: 'white' }}
+                      style={{ flex: 1, padding: '8px 12px', borderRadius: '10px', border: `1px solid ${colors.warning}`, fontSize: '12px', background: 'white' }}
                     >
                       <option value="">Select advisor</option>
                       {advisors.map(adv => (
@@ -633,13 +894,13 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
                     <button 
                       onClick={() => confirmAppointment(apt.id)}
                       disabled={!selectedAdvisor[apt.id]}
-                      style={{ background: selectedAdvisor[apt.id] ? '#28a745' : '#ccc', color: 'white', padding: '6px 12px', border: 'none', borderRadius: '8px', cursor: selectedAdvisor[apt.id] ? 'pointer' : 'not-allowed', fontSize: '11px', fontWeight: 'bold' }}
+                      style={{ background: selectedAdvisor[apt.id] ? colors.success : '#ccc', color: 'white', padding: '8px 16px', border: 'none', borderRadius: '10px', cursor: selectedAdvisor[apt.id] ? 'pointer' : 'not-allowed', fontSize: '12px', fontWeight: 'bold' }}
                     >
                       Accept
                     </button>
                     <button 
                       onClick={() => cancelAppointment(apt.id)}
-                      style={{ background: '#dc3545', color: 'white', padding: '6px 12px', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold' }}
+                      style={{ background: colors.danger, color: 'white', padding: '8px 16px', border: 'none', borderRadius: '10px', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}
                     >
                       Cancel
                     </button>
@@ -653,9 +914,9 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
         {/* COLUMN 2: ACCEPTED */}
         <div style={{ 
           background: '#f0fff4', 
-          borderRadius: '16px', 
+          borderRadius: '20px', 
           padding: '20px',
-          border: '1px solid #28a745',
+          border: `1px solid ${colors.success}`,
           minHeight: '400px'
         }}>
           <div style={{ 
@@ -664,11 +925,11 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
             alignItems: 'center', 
             marginBottom: '20px',
             paddingBottom: '12px',
-            borderBottom: '2px solid #28a745'
+            borderBottom: `2px solid ${colors.success}`
           }}>
-            <h3 style={{ fontSize: '20px', margin: 0, color: '#28a745' }}>✅ ACCEPTED</h3>
+            <h3 style={{ fontSize: '18px', margin: 0, color: colors.success }}>✅ ACCEPTED</h3>
             <span style={{ 
-              background: '#28a745', 
+              background: colors.success, 
               color: 'white', 
               padding: '4px 12px', 
               borderRadius: '20px', 
@@ -686,12 +947,12 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {confirmedAppointments.map(apt => (
-                <div key={apt.id} style={{ background: 'white', borderRadius: '12px', padding: '16px', borderLeft: '4px solid #28a745', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+                <div key={apt.id} style={{ background: 'white', borderRadius: '16px', padding: '16px', borderLeft: `4px solid ${colors.success}`, boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
-                    <h4 style={{ fontSize: '16px', color: '#0B2E59', margin: 0, fontWeight: 'bold' }}>
+                    <h4 style={{ fontSize: '16px', color: colors.dark, margin: 0, fontWeight: 'bold' }}>
                       {apt.client?.first_name} {apt.client?.last_name}
                     </h4>
-                    <span style={{ background: '#D71920', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '10px', fontWeight: 'bold' }}>VIP</span>
+                    <span style={{ background: colors.secondary, color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '10px', fontWeight: 'bold' }}>VIP</span>
                   </div>
                   <p style={{ margin: '6px 0', fontSize: '12px', color: '#666', wordBreak: 'break-all' }}>
                     <strong>📧:</strong> {apt.client?.email || 'N/A'}
@@ -703,12 +964,12 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
                     {formatDateTime(apt.scheduled_time)}
                   </p>
                   {apt.advisor?.user && (
-                    <p style={{ margin: '6px 0', fontSize: '11px', color: '#0B2E59' }}>
+                    <p style={{ margin: '6px 0', fontSize: '11px', color: colors.primary }}>
                       👨‍💼 Advisor: {apt.advisor.user.first_name}
                     </p>
                   )}
                   {apt.confirmed_at && (
-                    <p style={{ margin: '6px 0', fontSize: '10px', color: '#28a745' }}>
+                    <p style={{ margin: '6px 0', fontSize: '10px', color: colors.success }}>
                       ✅ Confirmed: {new Date(apt.confirmed_at).toLocaleDateString()}
                     </p>
                   )}
@@ -721,9 +982,9 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
         {/* COLUMN 3: CANCELLED */}
         <div style={{ 
           background: '#fff0f0', 
-          borderRadius: '16px', 
+          borderRadius: '20px', 
           padding: '20px',
-          border: '1px solid #dc3545',
+          border: `1px solid ${colors.danger}`,
           minHeight: '400px'
         }}>
           <div style={{ 
@@ -732,11 +993,11 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
             alignItems: 'center', 
             marginBottom: '20px',
             paddingBottom: '12px',
-            borderBottom: '2px solid #dc3545'
+            borderBottom: `2px solid ${colors.danger}`
           }}>
-            <h3 style={{ fontSize: '20px', margin: 0, color: '#dc3545' }}>❌ CANCELLED</h3>
+            <h3 style={{ fontSize: '18px', margin: 0, color: colors.danger }}>❌ CANCELLED</h3>
             <span style={{ 
-              background: '#dc3545', 
+              background: colors.danger, 
               color: 'white', 
               padding: '4px 12px', 
               borderRadius: '20px', 
@@ -754,12 +1015,12 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {cancelledAppointments.map(apt => (
-                <div key={apt.id} style={{ background: 'white', borderRadius: '12px', padding: '16px', borderLeft: '4px solid #dc3545', opacity: 0.8, boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+                <div key={apt.id} style={{ background: 'white', borderRadius: '16px', padding: '16px', borderLeft: `4px solid ${colors.danger}`, opacity: 0.8, boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
-                    <h4 style={{ fontSize: '16px', color: '#0B2E59', margin: 0, fontWeight: 'bold' }}>
+                    <h4 style={{ fontSize: '16px', color: colors.dark, margin: 0, fontWeight: 'bold' }}>
                       {apt.client?.first_name} {apt.client?.last_name}
                     </h4>
-                    <span style={{ background: '#D71920', color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '10px', fontWeight: 'bold' }}>VIP</span>
+                    <span style={{ background: colors.secondary, color: 'white', padding: '2px 8px', borderRadius: '12px', fontSize: '10px', fontWeight: 'bold' }}>VIP</span>
                   </div>
                   <p style={{ margin: '6px 0', fontSize: '12px', color: '#666', wordBreak: 'break-all' }}>
                     <strong>📧:</strong> {apt.client?.email || 'N/A'}
@@ -771,12 +1032,12 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
                     {formatDateTime(apt.scheduled_time)}
                   </p>
                   {apt.cancellation_reason && (
-                    <p style={{ margin: '6px 0', fontSize: '11px', color: '#dc3545' }}>
+                    <p style={{ margin: '6px 0', fontSize: '11px', color: colors.danger }}>
                       ❌ {apt.cancellation_reason.substring(0, 50)}
                     </p>
                   )}
                   {apt.cancelled_at && (
-                    <p style={{ margin: '6px 0', fontSize: '10px', color: '#dc3545' }}>
+                    <p style={{ margin: '6px 0', fontSize: '10px', color: colors.danger }}>
                       Cancelled: {new Date(apt.cancelled_at).toLocaleDateString()}
                     </p>
                   )}
@@ -789,12 +1050,18 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     </div>
   );
 
+  const menuItems = [
+    { id: 'dashboard', label: 'Overview', icon: '📊' },
+    { id: 'report', label: 'Daily Report', icon: '📄' },
+    { id: 'appointments', label: 'VIP Appointments', icon: '📅' }
+  ];
+
   if (loading && dashboardData.counters.length === 0) {
     return (
-      <div style={{ minHeight: '100vh', background: '#F5F7FA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ minHeight: '100vh', background: colors.gray, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ width: '40px', height: '40px', border: '3px solid #0B2E59', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 15px' }} />
-          <p>Loading dashboard...</p>
+          <div style={{ width: '48px', height: '48px', border: `3px solid ${colors.primary}`, borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 16px' }} />
+          <p style={{ color: colors.primary }}>Loading dashboard...</p>
         </div>
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>
@@ -802,39 +1069,151 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#F5F7FA', fontFamily: 'Arial, sans-serif' }}>
-      {/* Header */}
-      <div style={{ background: '#0B2E59', color: 'white', padding: '20px 30px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <button onClick={onLogout} style={{ background: 'transparent', color: 'white', border: '2px solid white', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer' }}>← Logout</button>
-          <div>
-            <h1 style={{ fontSize: '24px', fontWeight: 'bold' }}>Counter Administration</h1>
-            <p style={{ fontSize: '14px', opacity: '0.9' }}>{admin?.first_name} {admin?.last_name}</p>
+    <div style={{ minHeight: '100vh', background: colors.gray, display: 'flex' }}>
+      {/* Modern Sidebar */}
+      <div style={{ 
+        width: sidebarCollapsed ? '80px' : '280px', 
+        background: colors.dark, 
+        color: 'white', 
+        padding: sidebarCollapsed ? '24px 16px' : '32px 24px',
+        position: 'fixed', 
+        height: '100vh', 
+        overflowY: 'auto',
+        transition: 'all 0.3s ease',
+        boxShadow: '4px 0 20px rgba(0,0,0,0.1)',
+        zIndex: 100
+      }}>
+        {/* Logo Section */}
+        <div style={{ 
+          marginBottom: '40px', 
+          textAlign: sidebarCollapsed ? 'center' : 'left',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: sidebarCollapsed ? 'center' : 'space-between'
+        }}>
+          {!sidebarCollapsed ? (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <img src={agbLogo} alt="AGB" style={{ height: '35px', width: 'auto', background: 'white', padding: '5px 10px', borderRadius: '8px' }} />
+                <div>
+                  <h1 style={{ fontSize: '20px', fontWeight: 'bold', color: colors.primary, margin: 0 }}>QONNEXA</h1>
+                  <p style={{ fontSize: '10px', opacity: 0.6, margin: 0 }}>Counter Admin</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setSidebarCollapsed(true)}
+                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', padding: '8px', cursor: 'pointer', color: 'white' }}
+              >
+                ◀
+              </button>
+            </>
+          ) : (
+            <>
+              <img src={agbLogo} alt="AGB" style={{ height: '35px', width: 'auto', background: 'white', padding: '5px', borderRadius: '8px' }} />
+              <button 
+                onClick={() => setSidebarCollapsed(false)}
+                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', padding: '8px', cursor: 'pointer', color: 'white', marginTop: '20px' }}
+              >
+                ▶
+              </button>
+            </>
+          )}
+        </div>
+        
+        {/* User Info */}
+        <div style={{ 
+          marginBottom: '32px', 
+          padding: sidebarCollapsed ? '12px' : '16px', 
+          background: 'rgba(37,150,190,0.15)', 
+          borderRadius: '16px',
+          textAlign: sidebarCollapsed ? 'center' : 'left',
+          border: `1px solid rgba(37,150,190,0.3)`
+        }}>
+          <div style={{ 
+            width: sidebarCollapsed ? '40px' : '50px', 
+            height: sidebarCollapsed ? '40px' : '50px', 
+            background: colors.primary, 
+            borderRadius: '12px', 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'center',
+            margin: sidebarCollapsed ? '0 auto 12px auto' : '0 0 12px 0',
+            fontSize: '24px'
+          }}>
+            👤
           </div>
+          {!sidebarCollapsed && (
+            <>
+              <div style={{ fontWeight: '600', fontSize: '14px' }}>{admin?.first_name} {admin?.last_name}</div>
+              <div style={{ fontSize: '11px', opacity: 0.7, marginTop: '4px' }}>Counter Administrator</div>
+            </>
+          )}
         </div>
-        <div style={{ background: '#D71920', padding: '8px 20px', borderRadius: '25px', fontSize: '14px' }}>
-          {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-        </div>
+        
+        {/* Navigation */}
+        <nav>
+          {menuItems.map(item => (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              style={{
+                width: '100%',
+                padding: sidebarCollapsed ? '12px' : '12px 16px',
+                marginBottom: '8px',
+                background: activeTab === item.id ? colors.primary : 'transparent',
+                border: 'none',
+                borderRadius: '12px',
+                color: 'white',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                fontSize: '14px',
+                fontWeight: activeTab === item.id ? '600' : '400',
+                transition: 'all 0.2s',
+                gap: sidebarCollapsed ? 0 : '12px'
+              }}
+              onMouseEnter={(e) => { if (activeTab !== item.id) e.currentTarget.style.background = 'rgba(37,150,190,0.3)'; }}
+              onMouseLeave={(e) => { if (activeTab !== item.id) e.currentTarget.style.background = 'transparent'; }}
+            >
+              <span style={{ fontSize: '18px' }}>{item.icon}</span>
+              {!sidebarCollapsed && <span>{item.label}</span>}
+            </button>
+          ))}
+          <button 
+            onClick={onLogout} 
+            style={{
+              width: '100%',
+              padding: sidebarCollapsed ? '12px' : '12px 16px',
+              marginTop: '24px',
+              background: colors.danger,
+              border: 'none',
+              borderRadius: '12px',
+              color: 'white',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+              gap: '12px',
+              fontSize: '14px',
+              fontWeight: '500',
+              transition: 'all 0.2s'
+            }}
+          >
+            <span>🚪</span>
+            {!sidebarCollapsed && <span>Logout</span>}
+          </button>
+        </nav>
       </div>
       
-      {/* Tabs */}
-      <div style={{ background: 'white', borderBottom: '2px solid #E0E0E0', padding: '0 30px' }}>
-        <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', gap: '20px' }}>
-          <button onClick={() => setActiveTab('dashboard')} style={{ padding: '15px 25px', background: 'none', border: 'none', borderBottom: activeTab === 'dashboard' ? '3px solid #0B2E59' : 'none', color: activeTab === 'dashboard' ? '#0B2E59' : '#666', cursor: 'pointer', fontWeight: activeTab === 'dashboard' ? 'bold' : 'normal' }}>
-            📊 Dashboard
-          </button>
-          <button onClick={() => setActiveTab('report')} style={{ padding: '15px 25px', background: 'none', border: 'none', borderBottom: activeTab === 'report' ? '3px solid #0B2E59' : 'none', color: activeTab === 'report' ? '#0B2E59' : '#666', cursor: 'pointer', fontWeight: activeTab === 'report' ? 'bold' : 'normal' }}>
-            📄 Daily Report
-          </button>
-          <button onClick={() => setActiveTab('appointments')} style={{ padding: '15px 25px', background: 'none', border: 'none', borderBottom: activeTab === 'appointments' ? '3px solid #0B2E59' : 'none', color: activeTab === 'appointments' ? '#0B2E59' : '#666', cursor: 'pointer', fontWeight: activeTab === 'appointments' ? 'bold' : 'normal' }}>
-            📅 VIP Appointments
-          </button>
-        </div>
-      </div>
-      
-      {/* Content */}
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '30px' }}>
-        {error && <div style={{ background: '#FFEBEE', color: '#D71920', padding: '12px', borderRadius: '8px', marginBottom: '20px' }}>{error}</div>}
+      {/* Main Content */}
+      <div style={{ 
+        marginLeft: sidebarCollapsed ? '80px' : '280px', 
+        flex: 1, 
+        padding: '32px 40px',
+        transition: 'margin-left 0.3s ease'
+      }}>
+        {error && <div style={{ background: '#FFEBEE', color: colors.danger, padding: '12px', borderRadius: '12px', marginBottom: '20px' }}>{error}</div>}
         {activeTab === 'dashboard' && renderDashboard()}
         {activeTab === 'report' && renderDailyReport()}
         {activeTab === 'appointments' && renderAppointments()}

@@ -174,7 +174,7 @@ router.post('/appointment/create', authMiddleware, async (req, res) => {
 router.get('/appointments', authMiddleware, async (req, res) => {
   try {
     const appointments = await Appointment.findAll({
-      where: { user_id: req.user.id },
+      where: { user_id: req.user.id },  // ✅ C'est correct ! Filtre par user_id
       include: [
         { model: Service, as: 'service', attributes: ['id', 'name', 'code'] },
         { 

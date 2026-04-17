@@ -1,6 +1,5 @@
 // frontend/src/services/authService.js
 
-// Get backend URL dynamically
 const getBackendUrl = () => {
   const hostname = window.location.hostname;
   if (hostname === 'localhost' || hostname === '127.0.0.1') {

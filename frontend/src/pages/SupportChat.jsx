@@ -1,61 +1,65 @@
-import Navbar from "../common/Navbar";
-import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+// frontend/src/pages/SupportChat.jsx
+import React, { useState, useRef, useEffect } from 'react';
+import Navbar from '../common/Navbar';
 import './SupportChat.css';
 
+const API_URL = 'http://localhost:8001';
+
 const SupportChat = () => {
-  const navigate = useNavigate();
-  const [message, setMessage] = useState('');
   const [messages, setMessages] = useState([
-    {
-      id: 1,
-      sender: 'bot',
-      text: "Hello! I'm your QONNEXA virtual assistant. How can I help you with your queue management today?",
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    }
+    { sender: 'bot', text: "Hello! I'm the QONNEXA assistant. Ask me anything about AGB Bank.", time: new Date().toLocaleTimeString() }
   ]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef(null);
 
-  useEffect(() => {
+  const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
   }, [messages]);
 
+  const sendMessage = async () => {
+    if (!input.trim()) return;
+
+    const userMessage = { sender: 'user', text: input, time: new Date().toLocaleTimeString() };
+    setMessages(prev => [...prev, userMessage]);
+    setInput('');
+    setLoading(true);
+
+    try {
+      const response = await fetch(`${API_URL}/ask`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: input })
+      });
+      const data = await response.json();
+
+      const botMessage = { 
+        sender: 'bot', 
+        text: data.answer, 
+        time: new Date().toLocaleTimeString(),
+        source: data.source
+      };
+      setMessages(prev => [...prev, botMessage]);
+    } catch (error) {
+      setMessages(prev => [...prev, { 
+        sender: 'bot', 
+        text: 'Sorry, an error occurred. Please try again.', 
+        time: new Date().toLocaleTimeString() 
+      }]);
+    }
+    setLoading(false);
+  };
+
   const quickActions = [
-    { text: 'Check my position', icon: '📍' },
-    { text: 'Estimated wait time', icon: '⏱️' },
-    { text: 'Cancel ticket', icon: '❌' },
-    { text: 'New ticket', icon: '🎫' },
-    { text: 'Services', icon: '🏦' },
-    { text: 'Contact', icon: '📞' }
+    'How do I open an account at AGB?',
+    'What are the branch opening hours?',
+    'How do I activate my bank card?',
+    'How can I contact customer service?'
   ];
-
-  const getBotResponse = (userMessage) => {
-    const lowerMsg = userMessage.toLowerCase();
-    if (lowerMsg.includes('position')) return "Your current position is #18. There are 5 people ahead of you.";
-    if (lowerMsg.includes('wait time')) return "Estimated wait time is 20 minutes.";
-    if (lowerMsg.includes('cancel')) return "To cancel your ticket, please visit any branch or call our support.";
-    if (lowerMsg.includes('new ticket')) return "You can create a new ticket from the tablet in the bank.";
-    if (lowerMsg.includes('service')) return "We offer: Account Opening, Withdrawal, Deposit, Loan, Complaint, and Currency Exchange.";
-    return "Thank you for your message. A support agent will assist you shortly.";
-  };
-
-  const handleSendMessage = () => {
-    if (!message.trim()) return;
-    const currentTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    setMessages(prev => [...prev, { id: prev.length + 1, sender: 'user', text: message, time: currentTime }]);
-    setMessage('');
-    setTimeout(() => {
-      setMessages(prev => [...prev, { id: prev.length + 1, sender: 'bot', text: getBotResponse(message), time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
-    }, 500);
-  };
-
-  const handleQuickAction = (action) => {
-    const currentTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    setMessages(prev => [...prev, { id: prev.length + 1, sender: 'user', text: action.text, time: currentTime }]);
-    setTimeout(() => {
-      setMessages(prev => [...prev, { id: prev.length + 1, sender: 'bot', text: getBotResponse(action.text), time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
-    }, 500);
-  };
 
   return (
     <div className="support-chat-page">
@@ -63,32 +67,56 @@ const SupportChat = () => {
       <div className="chat-container">
         <div className="chat-header">
           <h1>QONNEXA Support</h1>
-          <p>How can we help you today?</p>
+          <p>AI Assistant - Ask your questions about AGB</p>
         </div>
+
         <div className="chat-messages">
-          {messages.map((msg) => (
-            <div key={msg.id} className={`message ${msg.sender}`}>
+          {messages.map((msg, idx) => (
+            <div key={idx} className={`message ${msg.sender}`}>
               {msg.sender === 'bot' && <div className="message-avatar">🤖</div>}
               {msg.sender === 'user' && <div className="message-avatar user-avatar">👤</div>}
               <div className="message-content">
                 <p>{msg.text}</p>
+                {msg.source && <small style={{ color: '#999', fontSize: '10px' }}>Source: {msg.source}</small>}
                 <span className="message-time">{msg.time}</span>
               </div>
             </div>
           ))}
+          {loading && (
+            <div className="message bot">
+              <div className="message-avatar">🤖</div>
+              <div className="message-content">
+                <p>🤔 Looking for an answer...</p>
+              </div>
+            </div>
+          )}
           <div ref={messagesEndRef} />
         </div>
+
         <div className="quick-actions">
           {quickActions.map((action, index) => (
-            <button key={index} className="quick-action-btn" onClick={() => handleQuickAction(action)}>
-              <span className="action-icon">{action.icon}</span>
-              <span className="action-text">{action.text}</span>
+            <button key={index} className="quick-action-btn" onClick={() => {
+              setInput(action);
+              setTimeout(() => sendMessage(), 100);
+            }}>
+              <span className="action-icon">💬</span>
+              <span className="action-text">{action.length > 35 ? action.substring(0, 35) + '...' : action}</span>
             </button>
           ))}
         </div>
+
         <div className="chat-input-area">
-          <input type="text" className="chat-input" placeholder="Type your message..." value={message} onChange={(e) => setMessage(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()} />
-          <button className="send-btn" onClick={handleSendMessage}>Send →</button>
+          <input 
+            type="text" 
+            className="chat-input" 
+            placeholder="Ask your question about AGB..." 
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
+          />
+          <button className="send-btn" onClick={sendMessage} disabled={loading}>
+            Send →
+          </button>
         </div>
       </div>
     </div>

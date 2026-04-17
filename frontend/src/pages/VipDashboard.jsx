@@ -63,40 +63,63 @@ const VipDashboard = ({ user, onLogout }) => {
   }, []);
   
   // Refresh all appointments function
-  const refreshAppointments = useCallback(async () => {
-    try {
-      const token = getToken();
-      console.log('🔄 Refreshing VIP appointments...');
-      
-      const response = await fetch(`${API_URL}/api/vip/appointments`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = await response.json();
-      
-      if (data.success) {
-        const allAppointments = data.appointments || [];
-        console.log(`📊 Appointments loaded: ${allAppointments.length} total`);
-        
-        // Filter appointments by status
-        const waiting = allAppointments.filter(apt => 
-          apt.confirmation_status === 'pending' && apt.status !== 'cancelled'
-        );
-        const accepted = allAppointments.filter(apt => 
-          apt.confirmation_status === 'confirmed' && apt.status !== 'cancelled'
-        );
-        const cancelled = allAppointments.filter(apt => 
-          apt.confirmation_status === 'cancelled' || apt.status === 'cancelled'
-        );
-        
-        setClientAppointments({ waiting, accepted, cancelled });
-        
-        // Save to localStorage
-        localStorage.setItem('vip_appointments', JSON.stringify(allAppointments));
+ // frontend/src/pages/VipDashboard.jsx
+// À remplacer dans la fonction refreshAppointments
+
+const refreshAppointments = useCallback(async () => {
+  try {
+    const token = getToken();
+    console.log('🔄 Refreshing VIP appointments...');
+    console.log('🔑 Token:', token ? 'Present' : 'Missing');
+    console.log('👤 User ID:', user?.id);
+    
+    const response = await fetch(`${API_URL}/api/vip/appointments`, {
+      headers: { 
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
       }
-    } catch (err) {
-      console.error('Error fetching appointments:', err);
+    });
+    
+    console.log('📡 Response status:', response.status);
+    const data = await response.json();
+    console.log('📊 Appointments response:', data);
+    
+    if (data.success) {
+      const allAppointments = data.appointments || [];
+      console.log(`📊 Appointments loaded: ${allAppointments.length} total`);
+      
+      // Debug: Afficher chaque appointment
+      allAppointments.forEach(apt => {
+        console.log(`  - ${apt.id}: ${apt.service?.name || apt.service_id}, status: ${apt.confirmation_status}, user_id: ${apt.user_id}`);
+      });
+      
+      // Filtrer par user_id (au cas où l'API retourne tous les rendez-vous)
+      const userAppointments = allAppointments.filter(apt => apt.user_id === user?.id);
+      console.log(`👤 User appointments: ${userAppointments.length}`);
+      
+      const waiting = userAppointments.filter(apt => 
+        apt.confirmation_status === 'pending' && apt.status !== 'cancelled'
+      );
+      const accepted = userAppointments.filter(apt => 
+        apt.confirmation_status === 'confirmed' && apt.status !== 'cancelled'
+      );
+      const cancelled = userAppointments.filter(apt => 
+        apt.confirmation_status === 'cancelled' || apt.status === 'cancelled'
+      );
+      
+      console.log(`📊 Stats - Waiting: ${waiting.length}, Accepted: ${accepted.length}, Cancelled: ${cancelled.length}`);
+      
+      setClientAppointments({ waiting, accepted, cancelled });
+      
+      // Save to localStorage
+      localStorage.setItem('vip_appointments', JSON.stringify(userAppointments));
+    } else {
+      console.error('❌ API returned error:', data.error);
     }
-  }, []);
+  } catch (err) {
+    console.error('❌ Error fetching appointments:', err);
+  }
+}, [user?.id]);
   
   // Format datetime
   const formatDateTimeFrench = (dateString) => {
@@ -222,68 +245,87 @@ const markAsRead = async (id) => {
   }, [formData.date, formData.serviceId]);
   
   // Setup WebSocket for real-time updates
-  useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      console.log('No token, skipping WebSocket connection');
-      return;
-    }
-    
-    console.log('🔌 Connecting to WebSocket...');
-    
-    const newSocket = io(API_URL, {
-      transports: ['websocket', 'polling'],
-      withCredentials: true,
-      auth: { token }
-    });
-    
-    newSocket.on('connect', () => {
-      console.log('✅ VIP WebSocket connected');
-      setConnected(true);
-      if (user?.id) {
-        newSocket.emit('join', user.id);
-        newSocket.emit('track-appointments', user.id);
-        console.log(`📡 Joined rooms for user: ${user.id}`);
-      }
-    });
-
-    newSocket.on('disconnect', () => {
-      console.log('🔴 VIP WebSocket disconnected');
-      setConnected(false);
-    });
-    
-    // Listen for new notifications
-    newSocket.on('new_notification', (notification) => {
-      console.log('🔔 NEW NOTIFICATION!', notification);
-      setNotifications(prev => [notification, ...prev]);
-      setUnreadCount(prev => prev + 1);
-      refreshAppointments();
-    });
-    
-    // Listen for appointment updates
-    newSocket.on('appointment_confirmed', (data) => {
-      console.log('📢 Appointment confirmed:', data);
-      refreshAppointments();
-    });
-    
-    newSocket.on('appointment_cancelled', (data) => {
-      console.log('📢 Appointment cancelled:', data);
-      refreshAppointments();
-    });
-    
-    newSocket.on('appointment_updated', (data) => {
-      console.log('📢 Appointment updated:', data);
-      refreshAppointments();
-    });
-    
-    setSocket(newSocket);
-    
-    return () => {
-      console.log('🔌 Disconnecting WebSocket...');
-      if (newSocket) newSocket.disconnect();
-    };
-  }, [user?.id, refreshAppointments]);
+useEffect(() => {
+  const token = getToken();
+  if (!token) {
+    console.log('No token, skipping WebSocket connection');
+    return;
+  }
   
+  console.log('🔌 Connecting to WebSocket...');
+  
+  const newSocket = io(API_URL, {
+    transports: ['websocket', 'polling'],
+    withCredentials: true,
+    auth: { token }
+  });
+  
+  newSocket.on('connect', () => {
+    console.log('✅ VIP WebSocket connected');
+    setConnected(true);
+    if (user?.id) {
+      newSocket.emit('join', user.id);
+      newSocket.emit('track-appointments', user.id);
+      console.log(`📡 Joined rooms for user: ${user.id}`);
+      
+      // ✅ FORCER UN RAFRAÎCHISSEMENT IMMÉDIAT APRÈS CONNEXION
+      setTimeout(() => {
+        refreshAppointments();
+        loadNotifications();
+      }, 500);
+    }
+  });
+
+  newSocket.on('disconnect', () => {
+    console.log('🔴 VIP WebSocket disconnected');
+    setConnected(false);
+  });
+  
+  // ✅ ÉCOUTER CRÉATION DE RENDEZ-VOUS
+  newSocket.on('appointment_created', (data) => {
+    console.log('📢 New appointment created!', data);
+    if (data.userId === user?.id) {
+      refreshAppointments();
+      loadNotifications();
+    }
+  });
+  
+  // ✅ ÉCOUTER CONFIRMATION
+  newSocket.on('appointment_confirmed', (data) => {
+    console.log('📢 Appointment confirmed!', data);
+    refreshAppointments();
+    loadNotifications();
+  });
+  
+  // ✅ ÉCOUTER ANNULATION
+  newSocket.on('appointment_cancelled', (data) => {
+    console.log('📢 Appointment cancelled!', data);
+    refreshAppointments();
+    loadNotifications();
+  });
+  
+  // ✅ ÉCOUTER MISES À JOUR
+  newSocket.on('appointment_updated', (data) => {
+    console.log('📢 Appointment updated!', data);
+    refreshAppointments();
+    loadNotifications();
+  });
+  
+  // ✅ ÉCOUTER NOTIFICATIONS
+  newSocket.on('new_notification', (notification) => {
+    console.log('🔔 NEW NOTIFICATION!', notification);
+    setNotifications(prev => [notification, ...prev]);
+    setUnreadCount(prev => prev + 1);
+    refreshAppointments(); // ← IMPORTANT: recharger aussi les appointments
+  });
+  
+  setSocket(newSocket);
+  
+  return () => {
+    console.log('🔌 Disconnecting WebSocket...');
+    if (newSocket) newSocket.disconnect();
+  };
+}, [user?.id, refreshAppointments, loadNotifications]);
   // Initial data load
   useEffect(() => {
     refreshAppointments();
@@ -726,81 +768,68 @@ const markAsRead = async (id) => {
           
           <div style={{ marginBottom: '24px' }}>
             <label style={{ display: 'block', marginBottom: '8px', color: '#0B2E59', fontWeight: '500', fontSize: '14px' }}>Date *</label>
-            <input type="date" name="date" value={formData.date} onChange={handleInputChange} required min={today} style={{ width: '100%', padding: '12px', border: '1px solid #ddd', borderRadius: '8px', fontSize: '16px' }} />
+            <input 
+  type="date" 
+  name="date" 
+  value={formData.date} 
+  onChange={handleInputChange} 
+  required 
+  min={today}  // ← Déjà présent, c'est bon
+  style={{ width: '100%', padding: '12px', border: '1px solid #ddd', borderRadius: '8px', fontSize: '16px' }} 
+/>
           </div>
           
           {/* Available Time Slots */}
-          {formData.date && (
-            <div style={{ marginBottom: '24px' }}>
-              <label style={{ display: 'block', marginBottom: '12px', color: '#0B2E59', fontWeight: '500', fontSize: '14px' }}>
-                Available Time Slots *
-              </label>
-              
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-                {timeSlots.map(time => {
-                  const isBooked = bookedSlots.includes(time);
-                  const isSelected = formData.time === time;
-                  
-                  if (isBooked) {
-                    return (
-                      <button
-                        key={time}
-                        type="button"
-                        disabled={true}
-                        style={{
-                          padding: '12px 8px',
-                          background: '#f8f8f8',
-                          color: '#ccc',
-                          border: '1px solid #e0e0e0',
-                          borderRadius: '8px',
-                          cursor: 'not-allowed',
-                          fontSize: '14px',
-                          textDecoration: 'line-through',
-                          opacity: 0.6
-                        }}
-                        title="Already booked"
-                      >
-                        {time}
-                        <span style={{ fontSize: '10px', display: 'block', color: '#dc3545' }}>Booked</span>
-                      </button>
-                    );
-                  }
-                  
-                  return (
-                    <button
-                      key={time}
-                      type="button"
-                      onClick={() => setFormData({...formData, time})}
-                      style={{
-                        padding: '12px 8px',
-                        background: isSelected ? '#0B2E59' : '#f5f5f5',
-                        color: isSelected ? 'white' : '#333',
-                        border: isSelected ? '2px solid #0B2E59' : '1px solid #ddd',
-                        borderRadius: '8px',
-                        cursor: 'pointer',
-                        fontSize: '14px',
-                        fontWeight: isSelected ? 'bold' : 'normal'
-                      }}
-                    >
-                      {time}
-                    </button>
-                  );
-                })}
-              </div>
-              
-              {formData.time && !bookedSlots.includes(formData.time) && (
-                <p style={{ marginTop: '12px', fontSize: '13px', color: '#28a745', fontWeight: '500' }}>
-                  ✅ Selected: {formData.time}
-                </p>
-              )}
-              
-              {timeSlots.filter(time => !bookedSlots.includes(time)).length === 0 && (
-                <p style={{ marginTop: '12px', fontSize: '13px', color: '#dc3545', textAlign: 'center' }}>
-                  ⚠️ No available time slots for this date. Please choose another date.
-                </p>
-              )}
-            </div>
-          )}
+    {formData.date && (
+  <div style={{ marginBottom: '24px' }}>
+    <label style={{ display: 'block', marginBottom: '12px', color: '#0B2E59', fontWeight: '500', fontSize: '14px' }}>
+      Available Time Slots *
+    </label>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
+      {timeSlots.map(time => {
+        // ✅ Définir isPast à l'intérieur de la map
+        const now = new Date();
+        const [hours, minutes] = time.split(':');
+        const slotDateTime = new Date(formData.date);
+        slotDateTime.setHours(parseInt(hours), parseInt(minutes), 0);
+        const isPast = slotDateTime < now;
+        const isBooked = bookedSlots.includes(time);
+        const isDisabled = isBooked || isPast;
+        const isSelected = formData.time === time;
+        
+        return (
+          <button
+            key={time}
+            type="button"
+            onClick={() => !isDisabled && setFormData({...formData, time})}
+            disabled={isDisabled}
+            style={{
+              padding: '12px 8px',
+              background: isSelected ? '#0B2E59' : isDisabled ? '#e0e0e0' : '#f5f5f5',
+              color: isSelected ? 'white' : isDisabled ? '#aaa' : '#333',
+              border: isSelected ? '1px solid #0B2E59' : '1px solid #ddd',
+              borderRadius: '8px',
+              cursor: isDisabled ? 'not-allowed' : 'pointer',
+              fontSize: '14px'
+            }}
+          >
+            {time}
+          </button>
+        );
+      })}
+    </div>
+    {(() => {
+      const hasPastSlots = timeSlots.some(time => {
+        const now = new Date();
+        const [hours, minutes] = time.split(':');
+        const slotDateTime = new Date(formData.date);
+        slotDateTime.setHours(parseInt(hours), parseInt(minutes), 0);
+        return slotDateTime < now;
+      });
+      return hasPastSlots && <p style={{ color: '#999', fontSize: '12px', marginTop: '8px' }}>⚠️ Past time slots are disabled</p>;
+    })()}
+  </div>
+)}
           
           <div style={{ marginBottom: '24px' }}>
             <label style={{ display: 'block', marginBottom: '8px', color: '#0B2E59', fontWeight: '500', fontSize: '14px' }}>Branch *</label>
