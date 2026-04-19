@@ -39,6 +39,12 @@ const EmployeeDashboard = () => {
   const [servingTime, setServingTime] = useState(0);
   const [totalServed, setTotalServed] = useState(0);
   const [performanceStatus, setPerformanceStatus] = useState('Excellent');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sessionStartTime, setSessionStartTime] = useState(null);
+  const [avgServiceTime, setAvgServiceTime] = useState('14m 20s');
+  const [satisfactionScore, setSatisfactionScore] = useState(4.9);
+  const [peakWaitTime, setPeakWaitTime] = useState('22m 10s');
+  const [showAllQueue, setShowAllQueue] = useState(false);
 
   // Load employee from localStorage
   useEffect(() => {
@@ -55,6 +61,7 @@ const EmployeeDashboard = () => {
         return;
       }
       setEmployee(user);
+      setSessionStartTime(new Date());
     } catch (err) {
       console.error('Error parsing user:', err);
       navigate('/employee-login');
@@ -89,47 +96,55 @@ const EmployeeDashboard = () => {
   }, [currentTicket]);
 
   const formatServingTime = (seconds) => {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
+    const minutes = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    return `${minutes}m ${secs}s`;
+  };
+
+  const formatSessionTime = () => {
+    if (!sessionStartTime) return '0m 0s';
+    const diff = Math.floor((new Date() - sessionStartTime) / 1000);
+    const minutes = Math.floor(diff / 60);
+    const seconds = diff % 60;
+    return `${minutes}m ${seconds}s`;
   };
 
   const loadQueueStatus = useCallback(async () => {
-  try {
-    const token = localStorage.getItem('token');
-    
-    // 1. Récupérer les statistiques du dashboard
-    const dashboardRes = await fetch(`${API_URL}/api/employee/dashboard`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    });
-    const dashboardData = await dashboardRes.json();
-    
-    if (dashboardData.success) {
-      setQueueCount(dashboardData.dashboard.stats.waiting_tickets || 0);
-      setTotalServed(dashboardData.dashboard.stats.served_today || 0);
+    try {
+      const token = localStorage.getItem('token');
+      
+      const dashboardRes = await fetch(`${API_URL}/api/employee/dashboard`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const dashboardData = await dashboardRes.json();
+      
+      if (dashboardData.success) {
+        setQueueCount(dashboardData.dashboard.stats.waiting_tickets || 0);
+        setTotalServed(dashboardData.dashboard.stats.served_today || 0);
+      }
+      
+      const queueRes = await fetch(`${API_URL}/api/tickets/queue`);
+      const queueData = await queueRes.json();
+      
+      if (queueData.success && queueData.data) {
+        const tickets = (queueData.data.next_tickets || []).map((ticket, index) => ({
+          id: ticket.id || `ticket-${index}`,
+          number: ticket.number,
+          service: ticket.service,
+          serviceName: getServiceFullName(ticket.service),
+          is_vip: ticket.is_vip || false,
+          ticket_type: ticket.ticket_type || 'virtual',
+          created_at: ticket.waiting_since || new Date().toISOString(),
+          status: 'waiting',
+          wait_time: ticket.wait_time || Math.floor(Math.random() * 20) + 5,
+          customer_name: ticket.customer_name || 'Customer'
+        }));
+        setQueueList(tickets);
+      }
+    } catch (error) {
+      console.error('Error loading queue:', error);
     }
-    
-    // 2. Récupérer la liste des tickets en attente (API publique)
-    const queueRes = await fetch(`${API_URL}/api/tickets/queue`);
-    const queueData = await queueRes.json();
-    
-    if (queueData.success && queueData.data) {
-      const tickets = (queueData.data.next_tickets || []).map((ticket, index) => ({
-        id: ticket.id || `ticket-${index}`,
-        number: ticket.number,
-        service: ticket.service,
-        is_vip: ticket.is_vip || false,
-        ticket_type: ticket.ticket_type || 'virtual',
-        created_at: ticket.waiting_since || new Date().toISOString(),
-        status: 'waiting'
-      }));
-      setQueueList(tickets);
-    }
-  } catch (error) {
-    console.error('Error loading queue:', error);
-  }
-}, [API_URL]);
+  }, [API_URL]);
 
   const loadEmployeeCounter = useCallback(async () => {
     if (!employee) return;
@@ -177,7 +192,6 @@ const EmployeeDashboard = () => {
       loadEmployeeCounter();
       loadQueueStatus();
       
-      // ✅ Refresh every 10 seconds only
       refreshInterval.current = setInterval(() => {
         if (isMounted.current) {
           loadQueueStatus();
@@ -342,6 +356,7 @@ const EmployeeDashboard = () => {
         setCurrentTicket(null);
         setServingTime(0);
         setCounter(prev => ({ ...prev, current_ticket_id: null, status: 'active' }));
+        setTotalServed(prev => prev + 1);
         loadQueueStatus();
       } else {
         setError(data?.error || 'Failed to complete ticket');
@@ -397,26 +412,8 @@ const EmployeeDashboard = () => {
     navigate('/employee-login');
   };
 
-  const getTicketTypeBadge = (type) => {
-    if (type === 'physical') {
-      return <span className="type-badge physical">🏧 PHYSICAL</span>;
-    }
-    return <span className="type-badge virtual">📱 VIRTUAL</span>;
-  };
-
-  const formatWaitTime = (dateString) => {
-    if (!dateString) return 'Just now';
-    try {
-      const date = new Date(dateString);
-      const now = new Date();
-      const diffMins = Math.floor((now - date) / 60000);
-      if (diffMins < 1) return 'Just now';
-      if (diffMins < 60) return `${diffMins}m`;
-      return `${Math.floor(diffMins / 60)}h ${diffMins % 60}m`;
-    } catch {
-      return 'Just now';
-    }
-  };
+  const displayedTickets = showAllQueue ? queueList : queueList.slice(0, 5);
+  const hasMoreTickets = queueList.length > 5;
 
   if (!employee) {
     return <div>Loading...</div>;
@@ -424,122 +421,179 @@ const EmployeeDashboard = () => {
 
   return (
     <div className="employee-dashboard">
-      <div className="dashboard-header">
-        <div className="header-left">
-          <div className="logo-container">
-            <img src={agbLogo} alt="AGB" className="logo-agb-img" />
-            <div className="logo-qonnexa-container">
-              <h1 className="logo-qonnexa">QONNEXA</h1>
-              <p className="logo-tagline">SMART QUEUE MANAGEMENT SYSTEM</p>
-            </div>
+      {/* Modern Sidebar */}
+      <div className={`staff-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+        <div className="sidebar-header">
+          <div className="logo-area">
+            <img src={agbLogo} alt="AGB" className="sidebar-logo" />
+            {!sidebarCollapsed && (
+              <div className="logo-text">
+                <h2>QONNEXA</h2>
+                <p>Staff Console</p>
+              </div>
+            )}
           </div>
-          <button onClick={handleLogout} className="logout-btn">← Logout</button>
+          <button className="sidebar-toggle" onClick={() => setSidebarCollapsed(!sidebarCollapsed)}>
+            {sidebarCollapsed ? '▶' : '◀'}
+          </button>
         </div>
-        
-        <div className="header-right">
-          <div className="employee-info">
-            <h1>Welcome, {employee.first_name} {employee.last_name}</h1>
-            <div className="counter-info">
-              <span className="counter-badge">
-                {counterLoading ? 'Loading...' : counter ? `Counter #${counter.number}` : 'No counter assigned'}
-              </span>
-              <span className={`connection-status ${connected ? 'connected' : 'disconnected'}`}>
-                {connected ? '● LIVE' : '○ OFFLINE'}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      {error && <div className="error-message">{error}</div>}
-
-      <div className="dashboard-content">
-        <div className="current-ticket-section">
-          <h2>Current Serving</h2>
-          {currentTicket ? (
-            <div className="current-ticket-card">
-              <div className="ticket-number-large">{currentTicket.number}</div>
-              <div className="serving-time">
-                <span className="serving-label">Serving Time</span>
-                <span className="serving-value">{formatServingTime(servingTime)}</span>
-              </div>
-              <div className="ticket-details">
-                <div className="detail-row">
-                  <span className="detail-label">Service:</span>
-                  <span className="detail-value">{getServiceFullName(currentTicket.service) || 'Service'}</span>
-                </div>
-                <div className="detail-row">
-                  <span className="detail-label">Status:</span>
-                  <span className={`status-badge status-${currentTicket.status}`}>
-                    {currentTicket.status?.toUpperCase() || 'WAITING'}
-                  </span>
-                </div>
-                {currentTicket.is_vip && (
-                  <div className="detail-row">
-                    <span className="detail-label">VIP:</span>
-                    <span className="vip-badge">⭐ VIP Client</span>
-                  </div>
-                )}
-              </div>
-              <div className="ticket-actions">
-                {currentTicket.status === 'called' && (
-                  <button className="btn-start" onClick={handleStartServing} disabled={loading}>
-                    ▶ Start
-                  </button>
-                )}
-                {currentTicket.status === 'serving' && (
-                  <button className="btn-complete" onClick={handleComplete} disabled={loading}>
-                    ✓ Complete
-                  </button>
-                )}
-                <button className="btn-miss" onClick={handleMissedTicket} disabled={loading}>
-                  ⏰ Miss
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="no-ticket">
-              <p>No ticket being served</p>
-              <button 
-                className="btn-call-next" 
-                onClick={handleCallNext} 
-                disabled={loading || queueCount === 0 || !counter || counterLoading}
-              >
-                {loading ? 'Calling...' : !counter ? 'No counter' : queueCount === 0 ? 'No tickets' : '📞 Call Next Ticket'}
-              </button>
-            </div>
+        <div className="station-info">
+          <div className="station-icon">🪟</div>
+          {!sidebarCollapsed && (
+            <>
+              <div className="station-name">Station {counter?.number || '1'}</div>
+              <div className="station-type">{counter?.name || 'Counter 1'}</div>
+            </>
           )}
         </div>
 
-        <div className="queue-list-section">
-          <div className="queue-header">
-            <h3>Queue List ({queueCount} waiting)</h3>
-          </div>
-         {queueList.length > 0 ? (
-  queueList.map((ticket, index) => (
-    <tr key={ticket.id || index}>
-      <td className="position-cell">{index + 1}</td>
-      <td className="ticket-cell">{ticket.number}</td>
-      <td><span className="service-badge">{getServiceFullName(ticket.service)}</span></td>
-      <td>{getTicketTypeBadge(ticket.ticket_type)}</td>
-      <td>{ticket.is_vip ? '⭐ VIP' : '—'}</td>
-      <td className="time-cell">{formatWaitTime(ticket.created_at)}</td>
-    </tr>
-  ))
-) : (
-  <tr><td colSpan="6" className="empty-queue">No tickets in queue</td></tr>
-)}
-        </div>
+        <nav className="sidebar-nav">
+          <button className="nav-item active">
+            <span className="nav-icon">📊</span>
+            {!sidebarCollapsed && <span className="nav-label">Dashboard</span>}
+          </button>
+          <button className="nav-item logout" onClick={handleLogout}>
+            <span className="nav-icon">🚪</span>
+            {!sidebarCollapsed && <span className="nav-label">Logout</span>}
+          </button>
+        </nav>
       </div>
 
-      <div className="stats-footer">
-        <div className="stat-item">
-          <span className="stat-label">Total Served Tokens</span>
-          <span className="stat-value">{totalServed}</span>
+      {/* Main Content */}
+      <div className={`staff-main ${sidebarCollapsed ? 'expanded' : ''}`}>
+        {/* Header */}
+        <div className="staff-header">
+          <div>
+            <h1>Staff Console</h1>
+            <p>Welcome, {employee.first_name} {employee.last_name}</p>
+          </div>
+          <div className="header-stats">
+            <div className={`connection-status ${connected ? 'connected' : 'disconnected'}`}>
+              {connected ? '● LIVE' : '○ OFFLINE'}
+            </div>
+            <div className="session-time">
+              CURRENT SESSION • Started {formatSessionTime()} ago
+            </div>
+          </div>
         </div>
-        <div className="stat-item">
-          <span className="stat-label">Performance Status</span>
-          <span className={`stat-value performance-${performanceStatus.toLowerCase()}`}>{performanceStatus}</span>
+
+        {error && <div className="error-message">{error}<button onClick={() => setError('')}>✕</button></div>}
+
+        {/* Two Column Layout */}
+        <div className="staff-dashboard-grid">
+          {/* Left Column */}
+          <div className="staff-left-col">
+            {/* Current Serving Card */}
+            <div className="current-serving-card">
+              <div className="card-header">
+                <h2>Current Serving</h2>
+                {currentTicket && currentTicket.status === 'serving' && (
+                  <span className="serving-timer">⏱️ Serving: {formatServingTime(servingTime)}</span>
+                )}
+              </div>
+              
+              {currentTicket ? (
+                <div className="serving-ticket">
+                  <div className="ticket-number-large">{currentTicket.number}</div>
+                  <div className="ticket-service">{getServiceFullName(currentTicket.service)}</div>
+                  <div className="ticket-customer">
+                    {currentTicket.customer_name || 'Customer'} • {currentTicket.is_vip ? '⭐ VIP' : 'Regular'}
+                  </div>
+                  <div className="ticket-actions">
+                    {currentTicket.status === 'called' && (
+                      <button className="btn-start" onClick={handleStartServing} disabled={loading}>▶ Start</button>
+                    )}
+                    {currentTicket.status === 'serving' && (
+                      <button className="btn-complete" onClick={handleComplete} disabled={loading}>✓ Complete</button>
+                    )}
+                    <button className="btn-miss" onClick={handleMissedTicket} disabled={loading}>No Show</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="no-ticket">
+                  <p>No ticket being served</p>
+                  <button 
+                    className="btn-call-next" 
+                    onClick={handleCallNext} 
+                    disabled={loading || queueCount === 0 || !counter || counterLoading}
+                  >
+                    {loading ? 'Calling...' : queueCount === 0 ? 'No tickets' : 'Call Next'}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Queue Horizon */}
+            <div className="queue-horizon-card">
+              <div className="card-header">
+                <h2>Queue Horizon</h2>
+                <span className="queue-count">{queueCount} WAITING</span>
+              </div>
+              
+              {queueList.length === 0 ? (
+                <div className="empty-queue">No tickets in queue</div>
+              ) : (
+                <>
+                  <div className="queue-list">
+                    {displayedTickets.map((ticket, index) => (
+                      <div key={ticket.id} className={`queue-item ${ticket.is_vip ? 'vip' : ''}`}>
+                        <div className="queue-item-info">
+                          <span className="queue-number">{ticket.number}</span>
+                          <span className="queue-service">{ticket.serviceName}</span>
+                          {ticket.is_vip && <span className="vip-badge">⭐ VIP</span>}
+                          <div className="queue-wait-time">Wait Time: {ticket.wait_time || '--'}m</div>
+                        </div>
+                        <div className="queue-position">#{index + 1}</div>
+                      </div>
+                    ))}
+                  </div>
+                  {hasMoreTickets && (
+                    <button 
+                      className="show-more-btn"
+                      onClick={() => setShowAllQueue(!showAllQueue)}
+                    >
+                      {showAllQueue ? '− Show less' : `+ ${queueList.length - 5} more waiting`}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column - Performance Stats */}
+          <div className="staff-right-col">
+            <div className="performance-card">
+              <div className="perf-stat">
+                <div className="perf-label">TODAY'S AVG. SERVICE</div>
+                <div className="perf-value">{avgServiceTime}</div>
+              </div>
+              <div className="perf-stat">
+                <div className="perf-label">CUSTOMERS SERVED</div>
+                <div className="perf-value">{totalServed}</div>
+              </div>
+              <div className="perf-stat">
+                <div className="perf-label">SATISFACTION SCORE</div>
+                <div className="perf-value">{satisfactionScore} ★</div>
+              </div>
+              <div className="perf-stat">
+                <div className="perf-label">PEAK WAIT TIME</div>
+                <div className="perf-value">{peakWaitTime}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer Stats */}
+        <div className="stats-footer">
+          <div className="stat-item">
+            <span className="stat-label">Total Served Tokens</span>
+            <span className="stat-value">{totalServed}</span>
+          </div>
+          <div className="stat-item">
+            <span className="stat-label">Performance Status</span>
+            <span className={`stat-value performance-${performanceStatus.toLowerCase()}`}>{performanceStatus}</span>
+          </div>
         </div>
       </div>
     </div>

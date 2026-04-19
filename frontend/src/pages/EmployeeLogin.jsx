@@ -6,6 +6,7 @@ import './EmployeeLogin.css';
 const EmployeeLogin = ({ onLogin }) => {
   const [email, setEmail] = useState('employee@bank.com');
   const [password, setPassword] = useState('employee123');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -27,7 +28,6 @@ const EmployeeLogin = ({ onLogin }) => {
           onLogin(response.user);
         }
         
-        // Redirect based on role
         if (response.user.role === 'employee') {
           window.location.href = '/employee';
         } else if (response.user.role === 'admin' || response.user.role === 'super_admin') {
@@ -49,7 +49,7 @@ const EmployeeLogin = ({ onLogin }) => {
   };
 
   return (
-    <div className="employee-login-container">
+    <div className="login-container employee-login-container">
       <div className="login-box">
         <div className="login-header">
           <h1>AGB</h1>
@@ -60,24 +60,37 @@ const EmployeeLogin = ({ onLogin }) => {
         <form onSubmit={handleSubmit}>
           <div className="form-group">
             <label>Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="employee@bank.com"
-              required
-            />
+            <div className="input-wrapper">
+              <span className="input-icon">👤</span>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="employee@bank.com"
+                required
+              />
+            </div>
           </div>
 
           <div className="form-group">
             <label>Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-            />
+            <div className="input-wrapper">
+              <span className="input-icon">🔒</span>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+              />
+              <button 
+                type="button" 
+                className="password-toggle"
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? '👁️' : '👁️‍🗨️'}
+              </button>
+            </div>
           </div>
 
           {error && <div className="error-message">{error}</div>}
@@ -90,7 +103,6 @@ const EmployeeLogin = ({ onLogin }) => {
         <div className="login-footer">
           <p>Demo credentials:</p>
           <p>employee@bank.com / employee123</p>
-          <p>admin@bank.com / admin123</p>
         </div>
       </div>
     </div>

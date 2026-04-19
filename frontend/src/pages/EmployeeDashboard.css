@@ -1,115 +1,248 @@
 /* frontend/src/pages/EmployeeDashboard.css */
 
 .employee-dashboard {
+  display: flex;
   min-height: 100vh;
+  height: 100vh;
   background: #f5f7fa;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow: hidden;
 }
 
-/* Header */
-.dashboard-header {
-  background: linear-gradient(135deg, #0b2b5c 0%, #1e3a8a 100%);
-  padding: 20px 30px;
+/* Modern Sidebar Styles */
+.staff-sidebar {
+  width: 280px;
+  background: #1a1a2e;
+  color: white;
+  padding: 24px;
+  position: fixed;
+  height: 100vh;
+  overflow-y: auto;
+  transition: width 0.3s ease;
+  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.1);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+}
+
+.staff-sidebar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.staff-sidebar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+.staff-sidebar::-webkit-scrollbar-thumb {
+  background: #2596be;
+  border-radius: 10px;
+}
+
+.staff-sidebar.collapsed {
+  width: 80px;
+  padding: 24px 16px;
+}
+
+.sidebar-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  margin-bottom: 40px;
+  width: 100%;
 }
 
-.header-left {
+.logo-area {
   display: flex;
   align-items: center;
-  gap: 30px;
+  gap: 12px;
+  overflow: hidden;
 }
 
-.logo-container {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.logo-agb-img {
-  height: 60px;
+.sidebar-logo {
+  height: 35px;
   width: auto;
   background: white;
-  padding: 8px 15px;
-  border-radius: 12px;
-  object-fit: contain;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  padding: 5px 10px;
+  border-radius: 8px;
+  flex-shrink: 0;
 }
 
-.logo-qonnexa-container {
+.logo-text {
+  white-space: nowrap;
+}
+
+.logo-text h2 {
+  font-size: 18px;
+  font-weight: bold;
+  color: #2596be;
+  margin: 0;
+}
+
+.logo-text p {
+  font-size: 9px;
+  opacity: 0.6;
+  margin: 0;
+}
+
+.sidebar-toggle {
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  border-radius: 8px;
+  padding: 8px;
+  cursor: pointer;
+  color: white;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.sidebar-toggle:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.station-info {
+  background: rgba(37, 150, 190, 0.15);
+  border-radius: 16px;
+  padding: 16px;
+  text-align: center;
+  margin-bottom: 32px;
+  border: 1px solid rgba(37, 150, 190, 0.3);
+}
+
+.station-icon {
+  width: 50px;
+  height: 50px;
+  background: #2596be;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  margin: 0 auto 12px;
+}
+
+.station-name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.station-type {
+  font-size: 11px;
+  opacity: 0.7;
+  margin-top: 4px;
+}
+
+.sidebar-nav {
   display: flex;
   flex-direction: column;
-  border-left: 2px solid rgba(255, 255, 255, 0.3);
-  padding-left: 20px;
+  gap: 8px;
+  flex: 1;
 }
 
-.logo-qonnexa {
-  font-size: 28px;
-  font-weight: 700;
-  margin: 0;
-  color: white;
-  letter-spacing: 1px;
-}
-
-.logo-tagline {
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.8);
-  margin-top: 2px;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  font-weight: 500;
-}
-
-.logout-btn {
+.nav-item {
+  width: 100%;
+  padding: 12px 16px;
   background: transparent;
+  border: none;
+  border-radius: 12px;
   color: white;
-  border: 2px solid white;
-  padding: 8px 20px;
-  border-radius: 8px;
   cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
-  transition: all 0.3s;
-}
-
-.logout-btn:hover {
-  background: white;
-  color: #0b2b5c;
-}
-
-.header-right {
   display: flex;
   align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  transition: all 0.2s;
 }
 
-.employee-info {
-  text-align: right;
+.nav-item:hover {
+  background: rgba(37, 150, 190, 0.3);
 }
 
-.employee-info h1 {
-  font-size: 1.3rem;
-  margin: 0 0 8px 0;
-  color: white;
+.nav-item.active {
+  background: #2596be;
+  font-weight: 600;
 }
 
-.counter-info {
+.nav-item.logout {
+  margin-top: auto;
+  background: #dc3545;
+}
+
+.nav-item.logout:hover {
+  background: #c82333;
+}
+
+.nav-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.nav-label {
+  white-space: nowrap;
+}
+
+/* Main Content */
+.staff-main {
+  margin-left: 280px;
+  flex: 1;
+  padding: 32px 40px;
+  transition: margin-left 0.3s ease;
+  width: calc(100% - 280px);
+  height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.staff-main.expanded {
+  margin-left: 80px;
+  width: calc(100% - 80px);
+}
+
+/* Hide scrollbar for main content but keep functionality */
+.staff-main::-webkit-scrollbar {
+  width: 6px;
+}
+
+.staff-main::-webkit-scrollbar-track {
+  background: #e9ecef;
+  border-radius: 10px;
+}
+
+.staff-main::-webkit-scrollbar-thumb {
+  background: #2596be;
+  border-radius: 10px;
+}
+
+/* Header */
+.staff-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #e9ecef;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.staff-header h1 {
+  font-size: 24px;
+  font-weight: 600;
+  color: #1a1a2e;
+  margin: 0;
+}
+
+.staff-header p {
+  font-size: 13px;
+  color: #6c757d;
+  margin-top: 4px;
+}
+
+.header-stats {
   display: flex;
   align-items: center;
-  gap: 15px;
-  justify-content: flex-end;
-}
-
-.counter-badge {
-  background: rgba(255, 255, 255, 0.2);
-  padding: 6px 15px;
-  border-radius: 30px;
-  font-size: 14px;
-  font-weight: 600;
-  color: white;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .connection-status {
@@ -129,141 +262,105 @@
   color: white;
 }
 
-/* Dashboard Content - Two Columns */
-.dashboard-content {
-  max-width: 1400px;
-  margin: 30px auto;
-  padding: 0 30px;
+.session-time {
+  background: #f5f7fa;
+  padding: 8px 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #1a1a2e;
+}
+
+/* Dashboard Grid */
+.staff-dashboard-grid {
   display: grid;
-  grid-template-columns: 1fr 1.5fr;
-  gap: 30px;
+  grid-template-columns: 1fr 320px;
+  gap: 24px;
+  margin-bottom: 24px;
 }
 
-/* Current Ticket Section */
-.current-ticket-section h2 {
-  color: #0b2b5c;
-  margin-bottom: 20px;
-  font-size: 1.2rem;
-  font-weight: 600;
-}
-
-.current-ticket-card {
+/* Cards */
+.current-serving-card,
+.queue-horizon-card {
   background: white;
   border-radius: 20px;
-  padding: 30px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  border: 1px solid #e0e0e0;
+  border: 1px solid #e9ecef;
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.card-header h2 {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1a1a2e;
+  margin: 0;
+}
+
+.serving-timer {
+  font-size: 12px;
+  color: #2596be;
+}
+
+.queue-count {
+  background: #2596be;
+  color: white;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+/* Serving Ticket */
+.serving-ticket {
+  background: linear-gradient(135deg, #2596be 0%, #1a7a9c 100%);
+  border-radius: 16px;
+  padding: 24px;
+  color: white;
   text-align: center;
 }
 
 .ticket-number-large {
-  font-size: 72px;
+  font-size: 56px;
   font-weight: 800;
-  color: #d71920;
-  font-family: 'Courier New', monospace;
-  margin-bottom: 20px;
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+  word-break: break-word;
 }
 
-.serving-time {
-  background: #f8f9fa;
-  padding: 15px;
-  border-radius: 12px;
-  margin-bottom: 25px;
-}
-
-.serving-label {
-  display: block;
-  font-size: 12px;
-  color: #6c757d;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  margin-bottom: 5px;
-}
-
-.serving-value {
-  font-size: 28px;
-  font-weight: 700;
-  color: #0b2b5c;
-  font-family: monospace;
-}
-
-.ticket-details {
-  text-align: left;
-  margin-bottom: 25px;
-  background: #f8f9fa;
-  padding: 15px;
-  border-radius: 12px;
-}
-
-.detail-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 0;
-  border-bottom: 1px solid #e0e0e0;
-}
-
-.detail-row:last-child {
-  border-bottom: none;
-}
-
-.detail-label {
-  font-size: 13px;
-  color: #6c757d;
+.ticket-service {
+  font-size: 16px;
   font-weight: 500;
+  margin-bottom: 12px;
 }
 
-.detail-value {
-  font-size: 14px;
-  font-weight: 600;
-  color: #333;
-}
-
-.status-badge {
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.status-badge.status-called {
-  background: #ffc107;
-  color: #333;
-}
-
-.status-badge.status-serving {
-  background: #28a745;
-  color: white;
-}
-
-.status-badge.status-waiting {
-  background: #17a2b8;
-  color: white;
-}
-
-.vip-badge {
-  background: #ffc107;
-  color: #333;
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
+.ticket-customer {
+  font-size: 13px;
+  opacity: 0.9;
+  margin-bottom: 16px;
 }
 
 .ticket-actions {
   display: flex;
   gap: 12px;
-  margin-top: 20px;
+  justify-content: center;
+  flex-wrap: wrap;
 }
 
 .btn-start, .btn-complete, .btn-miss {
-  flex: 1;
-  padding: 12px;
+  padding: 10px 24px;
   border: none;
   border-radius: 10px;
-  font-size: 14px;
-  font-weight: 600;
   cursor: pointer;
-  transition: all 0.3s;
+  font-weight: 600;
+  transition: all 0.2s;
 }
 
 .btn-start {
@@ -273,17 +370,17 @@
 
 .btn-start:hover:not(:disabled) {
   background: #218838;
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
 .btn-complete {
-  background: #0b2b5c;
+  background: #28a745;
   color: white;
 }
 
 .btn-complete:hover:not(:disabled) {
-  background: #1e5aa8;
-  transform: translateY(-2px);
+  background: #218838;
+  transform: translateY(-1px);
 }
 
 .btn-miss {
@@ -293,213 +390,173 @@
 
 .btn-miss:hover:not(:disabled) {
   background: #c82333;
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
 .btn-start:disabled, .btn-complete:disabled, .btn-miss:disabled {
-  background: #ccc;
+  opacity: 0.6;
   cursor: not-allowed;
   transform: none;
 }
 
-/* No Ticket State */
+/* No Ticket */
 .no-ticket {
-  background: white;
-  border-radius: 20px;
-  padding: 50px 30px;
+  background: #f5f7fa;
+  border-radius: 16px;
+  padding: 40px;
   text-align: center;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  border: 1px solid #e0e0e0;
 }
 
 .no-ticket p {
   color: #6c757d;
-  font-size: 18px;
-  margin-bottom: 25px;
+  margin-bottom: 20px;
 }
 
 .btn-call-next {
-  background: #0b2b5c;
+  background: #2596be;
   color: white;
-  padding: 15px 30px;
-  font-size: 16px;
-  font-weight: 600;
+  padding: 12px 32px;
   border: none;
-  border-radius: 12px;
+  border-radius: 30px;
   cursor: pointer;
-  transition: all 0.3s;
-  width: 100%;
-  max-width: 250px;
-}
-
-.btn-call-next:hover:not(:disabled) {
-  background: #1e5aa8;
-  transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(11, 43, 92, 0.3);
-}
-
-.btn-call-next:disabled {
-  background: #ccc;
-  cursor: not-allowed;
-}
-
-/* Queue List Section */
-.queue-list-section {
-  background: white;
-  border-radius: 20px;
-  padding: 20px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  border: 1px solid #e0e0e0;
-}
-
-.queue-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-  padding-bottom: 15px;
-  border-bottom: 2px solid #e0e0e0;
-}
-
-.queue-header h3 {
-  color: #0b2b5c;
-  font-size: 1.1rem;
   font-weight: 600;
-  margin: 0;
-}
-
-.refresh-btn {
-  background: #f8f9fa;
-  border: 1px solid #e0e0e0;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 12px;
-  cursor: pointer;
   transition: all 0.2s;
 }
 
-.refresh-btn:hover {
+.btn-call-next:hover:not(:disabled) {
+  background: #1a7a9c;
+  transform: translateY(-2px);
+}
+
+.btn-call-next:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Queue List */
+.queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  background: #f5f7fa;
+  border-radius: 12px;
+  border-left: 3px solid #2596be;
+  transition: all 0.2s;
+}
+
+.queue-item:hover {
   background: #e9ecef;
 }
 
-.queue-table-container {
-  overflow-x: auto;
-  max-height: 500px;
-  overflow-y: auto;
+.queue-item.vip {
+  border-left-color: #ffc107;
 }
 
-.queue-table {
-  width: 100%;
-  border-collapse: collapse;
+.queue-item-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.queue-table th {
-  background: #f8f9fa;
-  color: #0b2b5c;
-  padding: 12px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  text-align: left;
-  border-bottom: 2px solid #e0e0e0;
-  position: sticky;
-  top: 0;
-  background: white;
-}
-
-.queue-table td {
-  padding: 12px 10px;
-  border-bottom: 1px solid #f0f0f0;
-  font-size: 13px;
-}
-
-.queue-table tr:hover {
-  background: #f8f9fa;
-}
-
-.queue-table .next-ticket {
-  background: #fff3cd;
-}
-
-.queue-table .next-ticket td:first-child {
-  border-left: 3px solid #ffc107;
-}
-
-.position-cell {
-  font-weight: 600;
-  color: #0b2b5c;
-  width: 50px;
-}
-
-.ticket-cell {
-  font-family: 'Courier New', monospace;
+.queue-number {
+  font-size: 18px;
   font-weight: 700;
-  color: #d71920;
-  font-size: 14px;
+  color: #2596be;
 }
 
-.service-badge {
-  background: #e3f2fd;
-  color: #0b2b5c;
-  padding: 4px 10px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
-  display: inline-block;
-}
-
-.type-badge {
-  padding: 4px 8px;
-  border-radius: 12px;
-  font-size: 10px;
-  font-weight: 600;
-  display: inline-block;
-  white-space: nowrap;
-}
-
-.type-badge.physical {
-  background: #e3f2fd;
-  color: #0b2b5c;
-  border: 1px solid #0b2b5c;
-}
-
-.type-badge.virtual {
-  background: #f3e5f5;
-  color: #7b1fa2;
-  border: 1px solid #7b1fa2;
-}
-
-.time-cell {
-  color: #6c757d;
+.queue-service {
   font-size: 12px;
-  white-space: nowrap;
+  color: #6c757d;
+}
+
+.vip-badge {
+  font-size: 11px;
+  color: #ffc107;
+  font-weight: bold;
+}
+
+.queue-wait-time {
+  font-size: 12px;
+  color: #6c757d;
+}
+
+.queue-position {
+  font-size: 11px;
+  color: #6c757d;
+  font-weight: 500;
 }
 
 .empty-queue {
   text-align: center;
   padding: 40px;
-  color: #999;
+  color: #6c757d;
+}
+
+.more-items {
+  text-align: center;
+  padding: 12px;
+  color: #6c757d;
+  font-size: 12px;
+}
+
+/* Performance Card */
+.performance-card {
+  background: linear-gradient(135deg, #1a1a2e 0%, #2d2d3a 100%);
+  border-radius: 20px;
+  padding: 24px;
+  color: white;
+}
+
+.perf-stat {
+  margin-bottom: 24px;
+}
+
+.perf-stat:last-child {
+  margin-bottom: 0;
+}
+
+.perf-label {
+  font-size: 11px;
+  opacity: 0.7;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.perf-value {
+  font-size: 28px;
+  font-weight: 700;
 }
 
 /* Stats Footer */
 .stats-footer {
   background: white;
   border-top: 1px solid #e0e0e0;
-  padding: 15px 30px;
+  padding: 15px 24px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  max-width: 1400px;
-  margin: 0 auto 30px;
   border-radius: 12px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  margin-top: 24px;
+  flex-wrap: wrap;
+  gap: 16px;
 }
 
 .stat-item {
   display: flex;
   align-items: baseline;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .stat-label {
@@ -512,7 +569,7 @@
 .stat-value {
   font-size: 18px;
   font-weight: 700;
-  color: #0b2b5c;
+  color: #1a1a2e;
 }
 
 .stat-value.performance-excellent {
@@ -531,76 +588,245 @@
   color: #dc3545;
 }
 
+/* Error Message */
 .error-message {
   background: #ffebee;
   color: #dc3545;
   padding: 12px 20px;
-  margin: 20px auto;
-  max-width: 1400px;
   border-radius: 10px;
+  margin-bottom: 20px;
   text-align: center;
   font-weight: 500;
+  position: relative;
 }
 
-/* Responsive */
+.error-message button {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  color: #dc3545;
+}
+
+/* Responsive Design */
 @media (max-width: 1024px) {
-  .dashboard-content {
+  .staff-dashboard-grid {
     grid-template-columns: 1fr;
-    gap: 20px;
   }
   
-  .dashboard-header {
-    flex-direction: column;
-    gap: 20px;
-    text-align: center;
-  }
-  
-  .header-left {
-    flex-direction: column;
-    gap: 15px;
-  }
-  
-  .logo-container {
+  .staff-header {
     flex-direction: column;
     text-align: center;
-  }
-  
-  .logo-qonnexa-container {
-    border-left: none;
-    border-top: 2px solid rgba(255, 255, 255, 0.3);
-    padding-left: 0;
-    padding-top: 15px;
-  }
-  
-  .employee-info {
-    text-align: center;
-  }
-  
-  .counter-info {
-    justify-content: center;
   }
   
   .stats-footer {
     flex-direction: column;
-    gap: 15px;
     text-align: center;
+  }
+  
+  .stat-item {
+    justify-content: center;
   }
 }
 
 @media (max-width: 768px) {
-  .dashboard-content {
-    padding: 0 20px;
+  .staff-sidebar {
+    transform: translateX(-100%);
+    position: fixed;
+    transition: transform 0.3s ease;
   }
   
-  .ticket-number-large {
-    font-size: 48px;
+  .staff-sidebar.collapsed {
+    transform: translateX(0);
+    width: 280px;
   }
   
-  .serving-value {
-    font-size: 22px;
+  .staff-main {
+    margin-left: 0 !important;
+    width: 100% !important;
+    padding: 20px;
+  }
+  
+  .staff-main.expanded {
+    margin-left: 0 !important;
   }
   
   .ticket-actions {
+    flex-wrap: wrap;
+  }
+  
+  .queue-item-info {
     flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  
+  .queue-item {
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
+  }
+  
+  .queue-position {
+    align-self: flex-end;
+  }
+  
+  .card-header {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .staff-main {
+    padding: 16px;
+  }
+  
+  .staff-header h1 {
+    font-size: 20px;
+  }
+  
+  .ticket-number-large {
+    font-size: 40px;
+  }
+  
+  .perf-value {
+    font-size: 22px;
+  }
+  
+  .btn-start, .btn-complete, .btn-miss {
+    padding: 8px 16px;
+    font-size: 12px;
+  }
+  
+  .current-serving-card,
+  .queue-horizon-card {
+    padding: 16px;
+  }
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.current-serving-card,
+.queue-horizon-card,
+.performance-card {
+  animation: fadeIn 0.3s ease-out;
+}
+
+/* Add this to your existing CSS file */
+
+/* Show More Button */
+.show-more-btn {
+  width: 100%;
+  padding: 12px;
+  margin-top: 12px;
+  background: transparent;
+  border: 1px solid #2596be;
+  border-radius: 12px;
+  color: #2596be;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.show-more-btn:hover {
+  background: #2596be;
+  color: white;
+}
+
+/* Fix scrolling - main content only */
+.staff-main {
+  margin-left: 280px;
+  flex: 1;
+  padding: 24px 32px;
+  transition: margin-left 0.3s ease;
+  width: calc(100% - 280px);
+  height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.staff-main.expanded {
+  margin-left: 80px;
+  width: calc(100% - 80px);
+}
+
+/* Custom scrollbar for main content */
+.staff-main::-webkit-scrollbar {
+  width: 6px;
+}
+
+.staff-main::-webkit-scrollbar-track {
+  background: #e9ecef;
+  border-radius: 10px;
+}
+
+.staff-main::-webkit-scrollbar-thumb {
+  background: #2596be;
+  border-radius: 10px;
+}
+
+/* Queue list container - limit height and scroll if needed */
+.queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.queue-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.queue-list::-webkit-scrollbar-track {
+  background: #e9ecef;
+  border-radius: 10px;
+}
+
+.queue-list::-webkit-scrollbar-thumb {
+  background: #2596be;
+  border-radius: 10px;
+}
+
+/* Adjust queue item padding */
+.queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: #f5f7fa;
+  border-radius: 12px;
+  border-left: 3px solid #2596be;
+  transition: all 0.2s;
+}
+
+/* Make ticket number smaller on mobile */
+@media (max-width: 768px) {
+  .staff-main {
+    padding: 16px 20px;
+  }
+  
+  .queue-list {
+    max-height: 300px;
+  }
+  
+  .ticket-number-large {
+    font-size: 40px;
   }
 }
