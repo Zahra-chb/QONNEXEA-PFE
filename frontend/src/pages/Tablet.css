@@ -107,10 +107,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 40px;
+  padding: 8px 40px;
   position: relative;
   z-index: 10;
-  height: 70px;
+  height: 56px;
+  flex-shrink: 0;
 }
 
 .logo-section {
@@ -119,17 +120,17 @@
 }
 
 .header-qonnexa-logo-large {
-  height: 50px;
+  height: 40px;
   width: auto;
   background: white;
-  padding: 6px 20px;
-  border-radius: 12px;
+  padding: 4px 16px;
+  border-radius: 10px;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
   object-fit: contain;
 }
 
 .welcome-text h2 {
-  font-size: 1.2rem;
+  font-size: 1rem;
   font-weight: 500;
   text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
   color: white;
@@ -139,11 +140,11 @@
 .language-section {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 10px;
 }
 
 .frenar {
-  font-size: 1rem;
+  font-size: 0.8rem;
   font-weight: 600;
   text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
   color: white;
@@ -151,16 +152,16 @@
 
 .lang-buttons {
   display: flex;
-  gap: 6px;
+  gap: 5px;
 }
 
 .lang-btn {
-  padding: 5px 16px;
+  padding: 3px 12px;
   border: 2px solid white;
   background: transparent;
   color: white;
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.7rem;
   font-weight: 600;
   border-radius: 25px;
   transition: all 0.3s ease;
@@ -175,30 +176,31 @@
   background: rgba(255, 255, 255, 0.2);
 }
 
-/* Main Content - Balanced Layout */
+/* Main Content - TIGHT SPACING */
 .tablet-main {
   display: flex;
-  gap: 25px;
-  padding: 10px 40px 20px 40px;
+  gap: 15px;
+  padding: 5px 40px 10px 40px;
   max-width: 1400px;
   margin: 0 auto;
   position: relative;
   z-index: 10;
-  height: calc(100vh - 70px);
+  height: calc(100vh - 56px);
+  overflow: hidden;
 }
 
 /* Glass Effect */
 .glass-effect {
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
-  border-radius: 20px;
+  border-radius: 16px;
   box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
 }
 
-/* Services Panel */
+/* Services Panel - NO EXTRA SPACE */
 .services-panel {
   flex: 2;
-  padding: 15px;
+  padding: 8px;
   animation: fadeInUp 0.6s ease-out;
   display: flex;
   flex-direction: column;
@@ -222,37 +224,40 @@
 .services-title {
   text-align: center;
   color: #0b2b5c;
-  font-size: 1.3rem;
+  font-size: 1.1rem;
   font-weight: 700;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
   border-bottom: 2px solid #d71920;
+  flex-shrink: 0;
 }
 
+/* SERVICES GRID - NO GAPS */
 .services-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  gap: 6px;
 }
 
+/* SERVICE CARD - TIGHT */
 .service-card {
   background: white;
-  border-radius: 14px;
-  padding: 10px 8px;
+  border-radius: 10px;
+  padding: 6px 4px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   transition: all 0.3s ease;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   border: 1px solid rgba(0, 0, 0, 0.05);
 }
 
 .service-card:hover:not(:disabled) {
   border-color: #d71920;
   transform: translateY(-2px);
-  box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
 }
 
 .service-card:disabled {
@@ -261,70 +266,70 @@
 }
 
 .service-icon {
-  font-size: 2rem;
-  margin-bottom: 4px;
+  font-size: 1.6rem;
+  margin-bottom: 2px;
 }
 
 .service-name {
-  font-size: 0.85rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #0b2b5c;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   text-align: center;
   line-height: 1.2;
 }
 
 .service-wait {
-  font-size: 0.65rem;
+  font-size: 0.55rem;
   color: #d71920;
   font-weight: 600;
-  margin: 2px 0;
+  margin: 1px 0;
   background: rgba(215, 25, 32, 0.1);
-  padding: 2px 8px;
+  padding: 1px 5px;
   border-radius: 20px;
   display: inline-block;
 }
 
 .ticket-type-badge {
-  font-size: 0.6rem;
-  padding: 3px 8px;
+  font-size: 0.5rem;
+  padding: 2px 6px;
   border-radius: 20px;
-  margin-top: 5px;
+  margin-top: 2px;
   font-weight: 600;
   background: #0b2b5c;
   color: white;
   width: fit-content;
 }
 
-/* QR Panel - NO EMPTY SPACE */
+/* QR Panel - TIGHT, NO EMPTY SPACE */
 .qr-panel {
   flex: 0.85;
-  padding: 15px 12px;
+  padding: 8px 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
   animation: fadeInUp 0.6s ease-out 0.2s backwards;
   justify-content: center;
-  min-width: 230px;
+  min-width: 240px;
 }
 
 .scan-text {
   color: #0b2b5c;
-  font-size: 0.85rem;
-  margin-bottom: 5px;
+  font-size: 0.75rem;
+  margin-bottom: 2px;
   font-weight: 600;
   text-align: center;
 }
 
 .virtual-label {
-  font-size: 0.65rem;
+  font-size: 0.55rem;
   color: #d71920;
-  margin-bottom: 12px;
+  margin-bottom: 6px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
   background: rgba(215, 25, 32, 0.1);
-  padding: 3px 10px;
+  padding: 2px 8px;
   border-radius: 30px;
 }
 
@@ -332,35 +337,38 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   width: 100%;
 }
 
+/* QR CODE - NO PADDING */
 .qr-code {
-  width: 160px;
-  height: 160px;
+  width: 170px;
+  height: 170px;
   background: white;
-  border-radius: 18px;
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
+  padding: 0;
+  margin: 0;
   box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
 }
 
 .qr-image {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
 
 .qr-brand {
   text-align: center;
-  margin-top: 5px;
+  margin-top: 4px;
 }
 
 .qr-brand-name {
-  font-size: 1.1rem;
+  font-size: 0.9rem;
   font-weight: 800;
   color: #0b2b5c;
   display: block;
@@ -368,7 +376,7 @@
 }
 
 .qr-brand-tagline {
-  font-size: 0.6rem;
+  font-size: 0.5rem;
   color: #6b7280;
   font-style: italic;
 }
@@ -376,29 +384,29 @@
 .error-message {
   background: #fee2e2;
   color: #b91c1c;
-  padding: 8px 12px;
-  border-radius: 10px;
-  margin-bottom: 12px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  margin-bottom: 6px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: 0.65rem;
   border-left: 3px solid #b91c1c;
 }
 
 .error-message button {
   background: none;
   border: none;
-  font-size: 16px;
+  font-size: 12px;
   cursor: pointer;
   color: #b91c1c;
 }
 
 .loading-spinner {
   text-align: center;
-  padding: 20px;
+  padding: 15px;
   color: #0b2b5c;
-  font-size: 14px;
+  font-size: 12px;
 }
 
 /* Animations */
@@ -416,8 +424,8 @@
 /* Responsive Design */
 @media (max-width: 1100px) {
   .tablet-main {
-    padding: 10px 25px 20px 25px;
-    gap: 18px;
+    padding: 5px 25px 10px 25px;
+    gap: 12px;
   }
   
   .qr-code {
@@ -426,11 +434,11 @@
   }
   
   .services-grid {
-    gap: 10px;
+    gap: 5px;
   }
   
   .service-name {
-    font-size: 0.8rem;
+    font-size: 0.7rem;
   }
   
   .qr-panel {
@@ -443,7 +451,7 @@
     flex-direction: column;
     height: auto;
     overflow-y: auto;
-    gap: 15px;
+    gap: 10px;
   }
   
   .services-grid {
@@ -451,23 +459,23 @@
   }
   
   .qr-panel {
-    max-width: 300px;
+    max-width: 260px;
     margin: 0 auto;
-    padding: 12px;
+    padding: 8px;
   }
   
   .qr-code {
-    width: 140px;
-    height: 140px;
+    width: 150px;
+    height: 150px;
   }
 }
 
 @media (max-width: 768px) {
   .tablet-header {
-    padding: 10px 20px;
+    padding: 6px 20px;
     height: auto;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 6px;
   }
   
   .services-grid {
@@ -475,25 +483,30 @@
   }
   
   .header-qonnexa-logo-large {
-    height: 40px;
-    padding: 4px 15px;
+    height: 32px;
+    padding: 3px 12px;
   }
   
   .welcome-text h2 {
-    font-size: 1rem;
+    font-size: 0.85rem;
   }
   
   .language-section {
-    gap: 10px;
+    gap: 6px;
   }
   
   .lang-btn {
-    padding: 4px 12px;
-    font-size: 0.75rem;
+    padding: 2px 8px;
+    font-size: 0.65rem;
   }
   
   .qr-panel {
     min-width: auto;
+  }
+  
+  .qr-code {
+    width: 140px;
+    height: 140px;
   }
 }
 
@@ -503,15 +516,15 @@
   }
   
   .services-panel {
-    padding: 12px;
+    padding: 6px;
   }
   
   .service-card {
-    padding: 8px;
+    padding: 5px;
   }
   
   .service-icon {
-    font-size: 1.6rem;
+    font-size: 1.4rem;
   }
   
   .qr-code {
@@ -520,6 +533,10 @@
   }
   
   .qr-brand-name {
-    font-size: 0.9rem;
+    font-size: 0.8rem;
+  }
+  
+  .scan-text {
+    font-size: 0.7rem;
   }
 }

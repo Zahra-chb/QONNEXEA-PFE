@@ -6,11 +6,12 @@ import { API_URL } from '../config';
 const API_BASE = API_URL;
 
 // Modern Color Palette - #2596be
+// Modern Color Palette - Lighter Blue #2E86C1
 const colors = {
-  primary: '#2596be',      // Main Blue
-  primaryDark: '#1a7a9c',  // Darker Blue for hover
-  primaryLight: '#4aadcf', // Lighter Blue
-  secondary: '#D71920',    // Red (keeping as accent)
+  primary: '#2E86C1',
+  primaryDark: '#2471A3',
+  primaryLight: '#5DADE2',
+  secondary: '#D71920',
   secondaryLight: '#FF6B6B',
   gray: '#F5F7FA',
   white: '#FFFFFF',
@@ -20,8 +21,9 @@ const colors = {
   danger: '#DC3545',
   info: '#17A2B8',
   border: '#E9ECEF',
-  sidebarBg: '#1a1a2e',    // Dark modern sidebar
-  sidebarHover: '#2596be'
+  textMuted: '#6C757D',
+  sidebarBg: '#1B3A5C',
+  sidebarHover: '#2E86C1'
 };
 
 const SuperAdminDashboard = ({ admin, onLogout }) => {

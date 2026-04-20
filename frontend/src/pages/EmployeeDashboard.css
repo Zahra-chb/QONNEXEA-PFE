@@ -12,7 +12,7 @@
 /* Modern Sidebar Styles */
 .staff-sidebar {
   width: 280px;
-  background: #1a1a2e;
+  background: #1B3A5C;
   color: white;
   padding: 24px;
   position: fixed;
@@ -35,7 +35,7 @@
 }
 
 .staff-sidebar::-webkit-scrollbar-thumb {
-  background: #2596be;
+  background: #2E86C1;
   border-radius: 10px;
 }
 
@@ -75,7 +75,7 @@
 .logo-text h2 {
   font-size: 18px;
   font-weight: bold;
-  color: #2596be;
+  color: #2E86C1;
   margin: 0;
 }
 
@@ -101,18 +101,18 @@
 }
 
 .station-info {
-  background: rgba(37, 150, 190, 0.15);
+  background: rgba(46, 134, 193, 0.15);
   border-radius: 16px;
   padding: 16px;
   text-align: center;
   margin-bottom: 32px;
-  border: 1px solid rgba(37, 150, 190, 0.3);
+  border: 1px solid rgba(46, 134, 193, 0.3);
 }
 
 .station-icon {
   width: 50px;
   height: 50px;
-  background: #2596be;
+  background: #2E86C1;
   border-radius: 12px;
   display: flex;
   align-items: center;
@@ -155,11 +155,11 @@
 }
 
 .nav-item:hover {
-  background: rgba(37, 150, 190, 0.3);
+  background: rgba(46, 134, 193, 0.3);
 }
 
 .nav-item.active {
-  background: #2596be;
+  background: #2E86C1;
   font-weight: 600;
 }
 
@@ -209,7 +209,7 @@
 }
 
 .staff-main::-webkit-scrollbar-thumb {
-  background: #2596be;
+  background: #2E86C1;
   border-radius: 10px;
 }
 
@@ -228,7 +228,7 @@
 .staff-header h1 {
   font-size: 24px;
   font-weight: 600;
-  color: #1a1a2e;
+  color: #1B3A5C;
   margin: 0;
 }
 
@@ -267,7 +267,7 @@
   padding: 8px 16px;
   border-radius: 12px;
   font-size: 13px;
-  color: #1a1a2e;
+  color: #1B3A5C;
 }
 
 /* Dashboard Grid */
@@ -300,17 +300,17 @@
 .card-header h2 {
   font-size: 18px;
   font-weight: 600;
-  color: #1a1a2e;
+  color: #1B3A5C;
   margin: 0;
 }
 
 .serving-timer {
   font-size: 12px;
-  color: #2596be;
+  color: #2E86C1;
 }
 
 .queue-count {
-  background: #2596be;
+  background: #2E86C1;
   color: white;
   padding: 4px 12px;
   border-radius: 20px;
@@ -320,7 +320,7 @@
 
 /* Serving Ticket */
 .serving-ticket {
-  background: linear-gradient(135deg, #2596be 0%, #1a7a9c 100%);
+  background: linear-gradient(135deg, #2E86C1 0%, #2471A3 100%);
   border-radius: 16px;
   padding: 24px;
   color: white;
@@ -413,7 +413,7 @@
 }
 
 .btn-call-next {
-  background: #2596be;
+  background: #2E86C1;
   color: white;
   padding: 12px 32px;
   border: none;
@@ -424,7 +424,7 @@
 }
 
 .btn-call-next:hover:not(:disabled) {
-  background: #1a7a9c;
+  background: #2471A3;
   transform: translateY(-2px);
 }
 
@@ -448,7 +448,7 @@
   padding: 16px;
   background: #f5f7fa;
   border-radius: 12px;
-  border-left: 3px solid #2596be;
+  border-left: 3px solid #2E86C1;
   transition: all 0.2s;
 }
 
@@ -470,7 +470,7 @@
 .queue-number {
   font-size: 18px;
   font-weight: 700;
-  color: #2596be;
+  color: #2E86C1;
 }
 
 .queue-service {
@@ -510,7 +510,7 @@
 
 /* Performance Card */
 .performance-card {
-  background: linear-gradient(135deg, #1a1a2e 0%, #2d2d3a 100%);
+  background: linear-gradient(135deg, #1B3A5C 0%, #2d2d3a 100%);
   border-radius: 20px;
   padding: 24px;
   color: white;
@@ -569,7 +569,7 @@
 .stat-value {
   font-size: 18px;
   font-weight: 700;
-  color: #1a1a2e;
+  color: #1B3A5C;
 }
 
 .stat-value.performance-excellent {
@@ -610,6 +610,76 @@
   cursor: pointer;
   font-size: 16px;
   color: #dc3545;
+}
+
+/* Show More Button */
+.show-more-btn {
+  width: 100%;
+  padding: 12px;
+  margin-top: 12px;
+  background: transparent;
+  border: 1px solid #2E86C1;
+  border-radius: 12px;
+  color: #2E86C1;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.show-more-btn:hover {
+  background: #2E86C1;
+  color: white;
+}
+
+/* Queue list container - limit height and scroll if needed */
+.queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.queue-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.queue-list::-webkit-scrollbar-track {
+  background: #e9ecef;
+  border-radius: 10px;
+}
+
+.queue-list::-webkit-scrollbar-thumb {
+  background: #2E86C1;
+  border-radius: 10px;
+}
+
+/* Adjust queue item padding */
+.queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: #f5f7fa;
+  border-radius: 12px;
+  border-left: 3px solid #2E86C1;
+  transition: all 0.2s;
+}
+
+/* Make ticket number smaller on mobile */
+@media (max-width: 768px) {
+  .staff-main {
+    padding: 16px 20px;
+  }
+  
+  .queue-list {
+    max-height: 300px;
+  }
+  
+  .ticket-number-large {
+    font-size: 40px;
+  }
 }
 
 /* Responsive Design */
@@ -725,108 +795,4 @@
 .queue-horizon-card,
 .performance-card {
   animation: fadeIn 0.3s ease-out;
-}
-
-/* Add this to your existing CSS file */
-
-/* Show More Button */
-.show-more-btn {
-  width: 100%;
-  padding: 12px;
-  margin-top: 12px;
-  background: transparent;
-  border: 1px solid #2596be;
-  border-radius: 12px;
-  color: #2596be;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.show-more-btn:hover {
-  background: #2596be;
-  color: white;
-}
-
-/* Fix scrolling - main content only */
-.staff-main {
-  margin-left: 280px;
-  flex: 1;
-  padding: 24px 32px;
-  transition: margin-left 0.3s ease;
-  width: calc(100% - 280px);
-  height: 100vh;
-  overflow-y: auto;
-  box-sizing: border-box;
-}
-
-.staff-main.expanded {
-  margin-left: 80px;
-  width: calc(100% - 80px);
-}
-
-/* Custom scrollbar for main content */
-.staff-main::-webkit-scrollbar {
-  width: 6px;
-}
-
-.staff-main::-webkit-scrollbar-track {
-  background: #e9ecef;
-  border-radius: 10px;
-}
-
-.staff-main::-webkit-scrollbar-thumb {
-  background: #2596be;
-  border-radius: 10px;
-}
-
-/* Queue list container - limit height and scroll if needed */
-.queue-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-height: 400px;
-  overflow-y: auto;
-}
-
-.queue-list::-webkit-scrollbar {
-  width: 4px;
-}
-
-.queue-list::-webkit-scrollbar-track {
-  background: #e9ecef;
-  border-radius: 10px;
-}
-
-.queue-list::-webkit-scrollbar-thumb {
-  background: #2596be;
-  border-radius: 10px;
-}
-
-/* Adjust queue item padding */
-.queue-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  background: #f5f7fa;
-  border-radius: 12px;
-  border-left: 3px solid #2596be;
-  transition: all 0.2s;
-}
-
-/* Make ticket number smaller on mobile */
-@media (max-width: 768px) {
-  .staff-main {
-    padding: 16px 20px;
-  }
-  
-  .queue-list {
-    max-height: 300px;
-  }
-  
-  .ticket-number-large {
-    font-size: 40px;
-  }
 }

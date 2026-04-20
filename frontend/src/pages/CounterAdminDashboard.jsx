@@ -9,15 +9,16 @@ import agbLogo from '../assets/agb-logo.png';
 const API_BASE = API_URL;
 
 // Modern Color Palette - #2596be
+// Modern Color Palette - Lighter Blue #2E86C1
 const colors = {
-  primary: '#2596be',
-  primaryDark: '#1a7a9c',
-  primaryLight: '#4aadcf',
+  primary: '#2E86C1',        // Lighter, brighter blue
+  primaryDark: '#2471A3',    // Darker for hover
+  primaryLight: '#5DADE2',   // Lighter for gradients
   secondary: '#D71920',
   secondaryLight: '#FF6B6B',
   gray: '#F5F7FA',
   white: '#FFFFFF',
-  dark: '#1a1a2e',
+  dark: '#1B3A5C',
   darkGray: '#2C3E50',
   success: '#28A745',
   warning: '#FFC107',
