@@ -1,0 +1,82 @@
+/* ===== SUPER ADMIN LIGHT BACKGROUND - ADD AT THE END ===== */
+/* Super Admin Login Specific */
+.superadmin-login-container {
+  background: linear-gradient(135deg, #113C72 0%, #2E5C99 100%);
+}
+
+.superadmin-login-container .login-box {
+  background: white !important;
+  border-radius: 20px !important;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1) !important;
+}
+
+.superadmin-login-container .login-box::before {
+  background: linear-gradient(90deg, #000000, #125683);
+}
+
+.superadmin-login-container .login-header h1 {
+  display: none !important;
+}
+
+.login-logo-img {
+  height: 50px !important;
+  width: auto !important;
+  margin-bottom: 15px !important;
+}
+
+.superadmin-login-container .login-header h2 {
+  color: #165076 !important;
+  font-size: 24px !important;
+  margin: 5px 0 !important;
+}
+
+.superadmin-login-container .login-header p {
+  color: #888 !important;
+  font-size: 12px !important;
+  border-top: 1px solid #e0e0e0 !important;
+  padding-top: 10px !important;
+}
+
+.superadmin-login-container .form-group label {
+  color: #165076 !important;
+  font-size: 12px !important;
+}
+
+.superadmin-login-container .input-wrapper input {
+  background: #fafbfc !important;
+  border: 1px solid #e0e0e0 !important;
+  border-radius: 10px !important;
+  padding: 12px 12px 12px 42px !important;
+}
+
+.superadmin-login-container .input-wrapper input:focus {
+  border-color: #2E86C1 !important;
+  box-shadow: 0 0 0 3px rgba(46,134,193,0.1) !important;
+}
+
+.superadmin-login-container button[type="submit"] {
+  background: #165076 !important;
+  border-radius: 10px !important;
+  padding: 12px !important;
+  font-weight: 600 !important;
+}
+
+.superadmin-login-container button[type="submit"]:hover {
+  background: #1a7a9c !important;
+}
+
+.superadmin-login-container .login-footer {
+  background: #f8fafc !important;
+  border-radius: 12px !important;
+  border: 1px solid #e0e0e0 !important;
+}
+
+.superadmin-login-container .login-footer p:first-child {
+  color: #082a41 !important;
+}
+
+.superadmin-login-container .login-footer p:last-child {
+  border-color: #082a41 !important;
+  color: #082a41 !important;
+  background: white !important;
+}

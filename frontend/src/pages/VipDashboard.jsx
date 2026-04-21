@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { API_URL } from '../config';
-import agbLogo from '../assets/agb-logo.png';
+import agbLogo from '../assets/AGBLOGO.png';
 import './VipDashboard.css';
 
 const getServiceDisplayName = (code) => {

@@ -3,8 +3,8 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_URL } from '../config';
-import './EmployeeLogin.css';
-
+import agbLogo from '../assets/AGBLOGO.png'; // Use the same logo
+import './AdminLogin.css';  
 const AdminLogin = ({ onLogin }) => {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
@@ -70,7 +70,7 @@ const AdminLogin = ({ onLogin }) => {
     <div className="login-container admin-login-container">
       <div className="login-box">
         <div className="login-header">
-          <h1>AGB</h1>
+          <img src={agbLogo} alt="AGB" className="login-logo-img" />
           <h2>QONNEXA</h2>
           <p>ADMIN PORTAL</p>
         </div>

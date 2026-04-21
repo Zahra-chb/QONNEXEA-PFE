@@ -22,7 +22,6 @@ const getServiceFullName = (code) => {
 const EmployeeDashboard = () => {
   const navigate = useNavigate();
   
-  // Refs
   const isMounted = useRef(true);
   const loadingRef = useRef(false);
   const refreshInterval = useRef(null);
@@ -39,7 +38,6 @@ const EmployeeDashboard = () => {
   const [servingTime, setServingTime] = useState(0);
   const [totalServed, setTotalServed] = useState(0);
   const [performanceStatus, setPerformanceStatus] = useState('Excellent');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sessionStartTime, setSessionStartTime] = useState(null);
   const [avgServiceTime, setAvgServiceTime] = useState('14m 20s');
   const [satisfactionScore, setSatisfactionScore] = useState(4.9);
@@ -68,7 +66,6 @@ const EmployeeDashboard = () => {
     }
   }, [navigate]);
 
-  // Cleanup on unmount
   useEffect(() => {
     isMounted.current = true;
     return () => {
@@ -421,47 +418,39 @@ const EmployeeDashboard = () => {
 
   return (
     <div className="employee-dashboard">
-      {/* Modern Sidebar */}
-      <div className={`staff-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
-        <div className="sidebar-header">
-          <div className="logo-area">
-            <img src={agbLogo} alt="AGB" className="sidebar-logo" />
-            {!sidebarCollapsed && (
-              <div className="logo-text">
-                <h2>QONNEXA</h2>
-                <p>Staff Console</p>
-              </div>
-            )}
+      {/* Sidebar - Always expanded, no toggle button */}
+      <div className="staff-sidebar" style={{ width: '280px', display: 'flex', flexDirection: 'column' }}>
+        <div className="sidebar-header" style={{ marginBottom: '32px' }}>
+          <div className="logo-area" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <img src={agbLogo} alt="AGB" className="sidebar-logo" style={{ height: '40px', width: 'auto', background: 'white', padding: '5px 10px', borderRadius: '8px' }} />
+            <div className="logo-text">
+              <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: '#2E86C1', margin: 0 }}>QONNEXA</h2>
+              <p style={{ fontSize: '10px', opacity: 0.7, margin: 0 }}>Staff Console</p>
+            </div>
           </div>
-          <button className="sidebar-toggle" onClick={() => setSidebarCollapsed(!sidebarCollapsed)}>
-            {sidebarCollapsed ? '▶' : '◀'}
-          </button>
         </div>
 
-        <div className="station-info">
-          <div className="station-icon">🪟</div>
-          {!sidebarCollapsed && (
-            <>
-              <div className="station-name">Station {counter?.number || '1'}</div>
-              <div className="station-type">{counter?.name || 'Counter 1'}</div>
-            </>
-          )}
+        <div className="station-info" style={{ marginBottom: '32px', padding: '16px', background: 'rgba(46,134,193,0.15)', borderRadius: '16px', textAlign: 'center' }}>
+          <div className="station-icon" style={{ width: '50px', height: '50px', background: '#2E86C1', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', margin: '0 auto 12px' }}>🪟</div>
+          <div className="station-name" style={{ fontWeight: '600', fontSize: '14px' }}>Station {counter?.number || '1'}</div>
+          <div className="station-type" style={{ fontSize: '11px', opacity: 0.7 }}>{counter?.name || 'Counter 1'}</div>
         </div>
 
-        <nav className="sidebar-nav">
-          <button className="nav-item active">
+        <nav className="sidebar-nav" style={{ flex: 1 }}>
+          <button className="nav-item active" style={{ width: '100%', padding: '12px 16px', marginBottom: '8px', background: '#2E86C1', border: 'none', borderRadius: '12px', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', fontSize: '14px', fontWeight: '600' }}>
             <span className="nav-icon">📊</span>
-            {!sidebarCollapsed && <span className="nav-label">Dashboard</span>}
-          </button>
-          <button className="nav-item logout" onClick={handleLogout}>
-            <span className="nav-icon">🚪</span>
-            {!sidebarCollapsed && <span className="nav-label">Logout</span>}
+            <span className="nav-label">Dashboard</span>
           </button>
         </nav>
+
+        <button onClick={handleLogout} className="nav-item logout" style={{ width: '100%', padding: '12px 16px', marginTop: 'auto', background: '#dc3545', border: 'none', borderRadius: '12px', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', fontSize: '14px', fontWeight: '500' }}>
+          <span className="nav-icon">🚪</span>
+          <span className="nav-label">Logout</span>
+        </button>
       </div>
 
       {/* Main Content */}
-      <div className={`staff-main ${sidebarCollapsed ? 'expanded' : ''}`}>
+      <div className="staff-main" style={{ marginLeft: '280px', flex: 1, padding: '32px 40px' }}>
         {/* Header */}
         <div className="staff-header">
           <div>

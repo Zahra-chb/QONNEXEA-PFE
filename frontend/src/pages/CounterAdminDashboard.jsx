@@ -8,12 +8,10 @@ import agbLogo from '../assets/agb-logo.png';
 
 const API_BASE = API_URL;
 
-// Modern Color Palette - #2596be
-// Modern Color Palette - Lighter Blue #2E86C1
 const colors = {
-  primary: '#2E86C1',        // Lighter, brighter blue
-  primaryDark: '#2471A3',    // Darker for hover
-  primaryLight: '#5DADE2',   // Lighter for gradients
+  primary: '#2E86C1',
+  primaryDark: '#2471A3',
+  primaryLight: '#5DADE2',
   secondary: '#D71920',
   secondaryLight: '#FF6B6B',
   gray: '#F5F7FA',
@@ -35,7 +33,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
   const [error, setError] = useState('');
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   
   // Dashboard data
@@ -66,7 +63,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
 
   const getToken = () => localStorage.getItem('token') || localStorage.getItem('auth_token');
 
-  // Refresh ALL data function
   const refreshAllData = useCallback(async () => {
     console.log('🔄 Refreshing all admin data...');
     await Promise.all([
@@ -76,7 +72,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     ]);
   }, []);
 
-  // Load dashboard data
   const loadDashboardData = useCallback(async () => {
     try {
       const countersResponse = await fetch(`${API_BASE}/api/counters`);
@@ -153,7 +148,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     }
   }, [API_BASE]);
 
-  // Fetch all appointments
   const fetchAllAppointments = useCallback(async () => {
     try {
       const token = getToken();
@@ -174,7 +168,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     }
   }, [API_BASE]);
 
-  // Fetch advisors
   const fetchAdvisors = useCallback(async () => {
     try {
       const token = getToken();
@@ -190,7 +183,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     }
   }, [API_BASE]);
 
-  // Load daily report
   const loadDailyReport = useCallback(async () => {
     try {
       setLoadingReport(true);
@@ -209,7 +201,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     }
   }, [reportDate, API_BASE]);
 
-  // Confirm appointment
   const confirmAppointment = async (appointmentId) => {
     const advisorId = selectedAdvisor[appointmentId];
     if (!advisorId) {
@@ -248,7 +239,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     }
   };
 
-  // Cancel appointment
   const cancelAppointment = async (appointmentId) => {
     const reason = prompt('Why are you cancelling this appointment?', 'Schedule conflict');
     if (!reason) return;
@@ -278,7 +268,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     }
   };
 
-  // Setup WebSocket for real-time updates
   useEffect(() => {
     const newSocket = io(API_BASE, {
       transports: ['websocket', 'polling'],
@@ -328,7 +317,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     };
   }, [API_BASE, refreshAllData, loadDashboardData, loadDailyReport]);
 
-  // Initial load
   useEffect(() => {
     const loadAll = async () => {
       await Promise.all([
@@ -341,7 +329,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     setLoading(false);
   }, [loadDashboardData, fetchAllAppointments, fetchAdvisors]);
 
-  // Refresh when report date changes
   useEffect(() => {
     if (activeTab === 'report') {
       loadDailyReport();
@@ -378,7 +365,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     return Math.round(avg) + ' min';
   };
 
-  // Modern Analytics Dashboard Render
   const renderDashboard = () => (
     <div style={{ maxWidth: '1400px', margin: '0 auto' }}>
       {/* Header with Logo */}
@@ -684,7 +670,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     </div>
   );
 
-  // Render Daily Report
   const renderDailyReport = () => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
@@ -803,7 +788,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     </div>
   );
 
-  // Render Appointments - 3 COLUMNS
   const renderAppointments = () => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
@@ -828,7 +812,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
         gap: '24px',
         alignItems: 'start'
       }}>
-        
         {/* COLUMN 1: WAITING */}
         <div style={{ 
           background: '#fff8f0', 
@@ -1071,95 +1054,65 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
 
   return (
     <div style={{ minHeight: '100vh', background: colors.gray, display: 'flex' }}>
-      {/* Modern Sidebar */}
+      {/* Sidebar - Always expanded, no toggle button */}
       <div style={{ 
-        width: sidebarCollapsed ? '80px' : '280px', 
+        width: '280px', 
         background: colors.dark, 
         color: 'white', 
-        padding: sidebarCollapsed ? '24px 16px' : '32px 24px',
+        padding: '32px 24px',
         position: 'fixed', 
         height: '100vh', 
         overflowY: 'auto',
-        transition: 'all 0.3s ease',
         boxShadow: '4px 0 20px rgba(0,0,0,0.1)',
-        zIndex: 100
+        zIndex: 100,
+        display: 'flex',
+        flexDirection: 'column'
       }}>
-        {/* Logo Section */}
-        <div style={{ 
-          marginBottom: '40px', 
-          textAlign: sidebarCollapsed ? 'center' : 'left',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: sidebarCollapsed ? 'center' : 'space-between'
-        }}>
-          {!sidebarCollapsed ? (
-            <>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <img src={agbLogo} alt="AGB" style={{ height: '35px', width: 'auto', background: 'white', padding: '5px 10px', borderRadius: '8px' }} />
-                <div>
-                  <h1 style={{ fontSize: '20px', fontWeight: 'bold', color: colors.primary, margin: 0 }}>QONNEXA</h1>
-                  <p style={{ fontSize: '10px', opacity: 0.6, margin: 0 }}>Counter Admin</p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setSidebarCollapsed(true)}
-                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', padding: '8px', cursor: 'pointer', color: 'white' }}
-              >
-                ◀
-              </button>
-            </>
-          ) : (
-            <>
-              <img src={agbLogo} alt="AGB" style={{ height: '35px', width: 'auto', background: 'white', padding: '5px', borderRadius: '8px' }} />
-              <button 
-                onClick={() => setSidebarCollapsed(false)}
-                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', padding: '8px', cursor: 'pointer', color: 'white', marginTop: '20px' }}
-              >
-                ▶
-              </button>
-            </>
-          )}
+        {/* Logo Section - No toggle button */}
+        <div style={{ marginBottom: '40px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <img src={agbLogo} alt="AGB" style={{ height: '40px', width: 'auto', background: 'white', padding: '5px 10px', borderRadius: '8px' }} />
+            <div>
+              <h1 style={{ fontSize: '20px', fontWeight: 'bold', color: colors.primary, margin: 0 }}>QONNEXA</h1>
+              <p style={{ fontSize: '10px', opacity: 0.6, margin: '4px 0 0 0' }}>Counter Admin</p>
+            </div>
+          </div>
         </div>
         
         {/* User Info */}
         <div style={{ 
           marginBottom: '32px', 
-          padding: sidebarCollapsed ? '12px' : '16px', 
+          padding: '16px', 
           background: 'rgba(37,150,190,0.15)', 
           borderRadius: '16px',
-          textAlign: sidebarCollapsed ? 'center' : 'left',
           border: `1px solid rgba(37,150,190,0.3)`
         }}>
           <div style={{ 
-            width: sidebarCollapsed ? '40px' : '50px', 
-            height: sidebarCollapsed ? '40px' : '50px', 
+            width: '50px', 
+            height: '50px', 
             background: colors.primary, 
             borderRadius: '12px', 
             display: 'flex', 
             alignItems: 'center', 
             justifyContent: 'center',
-            margin: sidebarCollapsed ? '0 auto 12px auto' : '0 0 12px 0',
+            marginBottom: '12px',
             fontSize: '24px'
           }}>
             👤
           </div>
-          {!sidebarCollapsed && (
-            <>
-              <div style={{ fontWeight: '600', fontSize: '14px' }}>{admin?.first_name} {admin?.last_name}</div>
-              <div style={{ fontSize: '11px', opacity: 0.7, marginTop: '4px' }}>Counter Administrator</div>
-            </>
-          )}
+          <div style={{ fontWeight: '600', fontSize: '14px' }}>{admin?.first_name} {admin?.last_name}</div>
+          <div style={{ fontSize: '11px', opacity: 0.7, marginTop: '4px' }}>Counter Administrator</div>
         </div>
         
         {/* Navigation */}
-        <nav>
+        <nav style={{ flex: 1 }}>
           {menuItems.map(item => (
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
               style={{
                 width: '100%',
-                padding: sidebarCollapsed ? '12px' : '12px 16px',
+                padding: '12px 16px',
                 marginBottom: '8px',
                 background: activeTab === item.id ? colors.primary : 'transparent',
                 border: 'none',
@@ -1168,51 +1121,50 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                gap: '12px',
                 fontSize: '14px',
                 fontWeight: activeTab === item.id ? '600' : '400',
-                transition: 'all 0.2s',
-                gap: sidebarCollapsed ? 0 : '12px'
+                transition: 'all 0.2s'
               }}
               onMouseEnter={(e) => { if (activeTab !== item.id) e.currentTarget.style.background = 'rgba(37,150,190,0.3)'; }}
               onMouseLeave={(e) => { if (activeTab !== item.id) e.currentTarget.style.background = 'transparent'; }}
             >
               <span style={{ fontSize: '18px' }}>{item.icon}</span>
-              {!sidebarCollapsed && <span>{item.label}</span>}
+              <span>{item.label}</span>
             </button>
           ))}
-          <button 
-            onClick={onLogout} 
-            style={{
-              width: '100%',
-              padding: sidebarCollapsed ? '12px' : '12px 16px',
-              marginTop: '24px',
-              background: colors.danger,
-              border: 'none',
-              borderRadius: '12px',
-              color: 'white',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
-              gap: '12px',
-              fontSize: '14px',
-              fontWeight: '500',
-              transition: 'all 0.2s'
-            }}
-          >
-            <span>🚪</span>
-            {!sidebarCollapsed && <span>Logout</span>}
-          </button>
         </nav>
+        
+        {/* Logout Button at Bottom */}
+        <button 
+          onClick={onLogout} 
+          style={{
+            width: '100%',
+            padding: '12px 16px',
+            marginTop: 'auto',
+            background: colors.danger,
+            border: 'none',
+            borderRadius: '12px',
+            color: 'white',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            fontSize: '14px',
+            fontWeight: '500',
+            transition: 'all 0.2s'
+          }}
+        >
+          <span>🚪</span>
+          <span>Logout</span>
+        </button>
       </div>
       
       {/* Main Content */}
       <div style={{ 
-        marginLeft: sidebarCollapsed ? '80px' : '280px', 
+        marginLeft: '280px', 
         flex: 1, 
-        padding: '32px 40px',
-        transition: 'margin-left 0.3s ease'
+        padding: '32px 40px'
       }}>
         {error && <div style={{ background: '#FFEBEE', color: colors.danger, padding: '12px', borderRadius: '12px', marginBottom: '20px' }}>{error}</div>}
         {activeTab === 'dashboard' && renderDashboard()}

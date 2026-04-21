@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import authService from '../services/authService';
+import agbLogo from '../assets/AGBLOGO.png';
+import './VipLogin.css';
 
 const VipLogin = ({ onLogin }) => {
   const [email, setEmail] = useState('vip1@agb.dz');
@@ -46,126 +48,61 @@ const VipLogin = ({ onLogin }) => {
   };
 
   return (
-    <div style={{ 
-      minHeight: '100vh', 
-      background: 'linear-gradient(135deg, #0B2E59 0%, #1E5AA8 100%)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '20px',
-      fontFamily: 'Arial, sans-serif'
-    }}>
-      <div style={{ 
-        background: 'white', 
-        borderRadius: '15px',
-        padding: '40px',
-        width: '100%',
-        maxWidth: '400px',
-        boxShadow: '0 10px 30px rgba(0,0,0,0.2)'
-      }}>
-        <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-          <h1 style={{ fontSize: '48px', fontWeight: 'bold', color: '#0B2E59', marginBottom: '5px' }}>AGB</h1>
-          <p style={{ color: '#D71920', fontSize: '16px', fontWeight: 'bold' }}>⭐ VIP ACCESS</p>
+    <div className="login-container vip-login-container">
+      <div className="login-box">
+        <div className="login-header">
+          <img src={agbLogo} alt="AGB" className="login-logo-img" />
+          <h2>QONNEXA</h2>
+          <p>VIP ACCESS</p>
         </div>
 
         <form onSubmit={handleSubmit}>
-          <div style={{ marginBottom: '20px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', color: '#333', fontSize: '14px', fontWeight: 'bold' }}>
-              Email
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '12px 15px',
-                border: '2px solid #E0E0E0',
-                borderRadius: '8px',
-                fontSize: '16px',
-                outline: 'none'
-              }}
-              placeholder="vip1@agb.dz"
-              required
-            />
+          <div className="form-group">
+            <label>Email</label>
+            <div className="input-wrapper">
+              <span className="input-icon">👤</span>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="vip1@agb.dz"
+                required
+              />
+            </div>
           </div>
 
-          <div style={{ marginBottom: '25px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', color: '#333', fontSize: '14px', fontWeight: 'bold' }}>
-              Password
-            </label>
-            <div style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
+          <div className="form-group">
+            <label>Password</label>
+            <div className="input-wrapper">
+              <span className="input-icon">🔒</span>
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '12px 15px',
-                  border: '2px solid #E0E0E0',
-                  borderRadius: '8px',
-                  fontSize: '16px',
-                  outline: 'none',
-                  paddingRight: '45px'
-                }}
                 placeholder="Enter your password"
                 required
               />
-              <button
-                type="button"
+              <button 
+                type="button" 
+                className="password-toggle"
                 onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '12px',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontSize: '18px',
-                  padding: '0'
-                }}
               >
                 {showPassword ? '👁️' : '👁️‍🗨️'}
               </button>
             </div>
           </div>
 
-          {error && (
-            <div style={{ 
-              background: '#FFEBEE', 
-              color: '#D71920', 
-              padding: '12px', 
-              borderRadius: '8px',
-              marginBottom: '20px',
-              fontSize: '14px',
-              textAlign: 'center'
-            }}>
-              {error}
-            </div>
-          )}
+          {error && <div className="error-message">{error}</div>}
 
-          <button
-            type="submit"
-            disabled={loading}
-            style={{
-              width: '100%',
-              background: '#0B2E59',
-              color: 'white',
-              border: 'none',
-              padding: '15px',
-              borderRadius: '8px',
-              fontSize: '18px',
-              fontWeight: 'bold',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              opacity: loading ? 0.7 : 1
-            }}
-          >
+          <button type="submit" disabled={loading}>
             {loading ? 'LOGGING IN...' : 'LOGIN'}
           </button>
         </form>
 
-        <p style={{ textAlign: 'center', marginTop: '20px', fontSize: '12px', color: '#999' }}>
-          VIP accounts: vip1@agb.dz / 1234
-        </p>
+        <div className="login-footer">
+          <p>VIP Access Only:</p>
+          <p>vip1@agb.dz / 1234</p>
+        </div>
       </div>
     </div>
   );
