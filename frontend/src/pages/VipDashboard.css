@@ -1,4 +1,4 @@
-/* frontend/src/pages/VipDashboard.css */
+/* frontend/src/pages/VipDashboard.css - COMPLETE VERSION */
 
 .vip-dashboard {
   display: flex;
@@ -7,29 +7,21 @@
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-/* Sidebar */
+/* ==================== SIDEBAR ==================== */
 .vip-sidebar {
   width: 280px;
   background: #1E3A5F;
   color: white;
-  padding: 24px;
+  padding: 24px 20px;
   position: fixed;
   height: 100vh;
-  transition: width 0.3s ease;
   display: flex;
   flex-direction: column;
   z-index: 100;
-}
-
-.vip-sidebar.collapsed {
-  width: 80px;
-  padding: 24px 16px;
+  overflow-y: auto;
 }
 
 .vip-sidebar-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   margin-bottom: 32px;
 }
 
@@ -40,11 +32,11 @@
 }
 
 .vip-sidebar-logo {
-  height: 35px;
+  height: 40px;
   width: auto;
   background: white;
-  padding: 5px 10px;
-  border-radius: 8px;
+  padding: 5px 12px;
+  border-radius: 10px;
 }
 
 .vip-logo-text h2 {
@@ -58,15 +50,6 @@
   font-size: 9px;
   opacity: 0.7;
   margin: 0;
-}
-
-.vip-sidebar-toggle {
-  background: rgba(255,255,255,0.1);
-  border: none;
-  border-radius: 8px;
-  padding: 8px;
-  cursor: pointer;
-  color: white;
 }
 
 .vip-user-info {
@@ -141,46 +124,17 @@
   background: #c82333;
 }
 
-.vip-sidebar-footer {
-  margin-top: 20px;
-  padding-top: 20px;
-  border-top: 1px solid rgba(255,255,255,0.1);
-}
-
-.vip-concierge {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 12px;
-}
-
-.vip-concierge-icon {
-  font-size: 24px;
-}
-
-.vip-concierge-name {
-  font-weight: 600;
-}
-
-.vip-concierge-title {
-  font-size: 10px;
-  opacity: 0.7;
-}
-
-/* Main Content */
+/* ==================== MAIN CONTENT ==================== */
 .vip-main {
   margin-left: 280px;
   flex: 1;
   padding: 32px 40px;
-  transition: margin-left 0.3s ease;
   min-height: 100vh;
+  width: calc(100% - 280px);
+  transition: all 0.3s ease;
 }
 
-.vip-main.expanded {
-  margin-left: 80px;
-}
-
-/* Welcome Section */
+/* ==================== WELCOME SECTION WITH MENU BUTTON ==================== */
 .vip-welcome-section {
   display: flex;
   justify-content: space-between;
@@ -188,6 +142,35 @@
   margin-bottom: 32px;
   padding-bottom: 20px;
   border-bottom: 2px solid #E9ECEF;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.vip-welcome-left {
+  flex: 1;
+}
+
+.vip-menu-btn-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.vip-menu-btn {
+  display: none;
+  background: #2E86C1;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  color: white;
+  font-size: 20px;
+  transition: all 0.2s;
+}
+
+.vip-menu-btn:hover {
+  background: #2471A3;
+  transform: scale(1.05);
 }
 
 .vip-greeting {
@@ -230,7 +213,7 @@
   transform: translateY(-2px);
 }
 
-/* Notification Bell */
+/* ==================== NOTIFICATION BELL ==================== */
 .vip-notification-bell {
   position: relative;
   display: inline-block;
@@ -333,7 +316,7 @@
   color: #999;
 }
 
-/* Stats Cards */
+/* ==================== STATS CARDS ==================== */
 .vip-stats-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -378,7 +361,7 @@
   color: #6C757D;
 }
 
-/* 3 Columns */
+/* ==================== 3 COLUMNS ==================== */
 .vip-columns {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -451,7 +434,7 @@
   font-size: 13px;
 }
 
-/* Appointment Cards */
+/* ==================== APPOINTMENT CARDS ==================== */
 .vip-appointment-card {
   background: #F8F9FA;
   border-radius: 12px;
@@ -517,7 +500,7 @@
   color: #DC3545;
 }
 
-/* Modal */
+/* ==================== MODAL ==================== */
 .vip-modal-overlay {
   position: fixed;
   top: 0;
@@ -675,44 +658,259 @@
   cursor: not-allowed;
 }
 
-/* Responsive */
-@media (max-width: 1024px) {
-  .vip-columns {
-    grid-template-columns: 1fr;
-    gap: 16px;
+/* ==================== SIDEBAR OVERLAY ==================== */
+.vip-sidebar-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 99;
+  display: none;
+}
+
+.vip-sidebar-overlay.open {
+  display: block;
+}
+
+/* ==================== MOBILE RESPONSIVE ==================== */
+@media (max-width: 768px) {
+  /* Show menu button */
+  .vip-menu-btn {
+    display: block;
   }
   
-  .vip-stats-grid {
-    grid-template-columns: repeat(3, 1fr);
+  /* Sidebar hidden by default */
+  .vip-sidebar {
+    position: fixed !important;
+    left: 0;
+    top: 0;
+    transform: translateX(-100%) !important;
+    width: 280px !important;
+    height: 100vh !important;
+    z-index: 1000 !important;
+    transition: transform 0.3s ease-in-out !important;
+    border-radius: 0 !important;
   }
   
+  /* Sidebar when open */
+  .vip-sidebar.open {
+    transform: translateX(0) !important;
+  }
+  
+  /* Main content full width */
+  .vip-main {
+    margin-left: 0 !important;
+    padding: 20px 15px 20px 15px !important;
+    width: 100% !important;
+  }
+  
+  /* Welcome section column */
   .vip-welcome-section {
-    flex-direction: column;
-    gap: 16px;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+  }
+  
+  .vip-menu-btn-wrapper {
+    width: 100%;
+  }
+  
+  .vip-header-actions {
+    width: 100% !important;
+    justify-content: space-between !important;
+    margin-top: 10px;
+  }
+  
+  /* Stats cards stack */
+  .vip-stats-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+  
+  /* 3 columns stack */
+  .vip-columns {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+  
+  /* Smaller text */
+  .vip-greeting {
+    font-size: 22px !important;
+  }
+  
+  .vip-subtitle {
+    font-size: 12px !important;
+  }
+  
+  /* Stat cards padding */
+  .vip-stat-card {
+    padding: 15px !important;
+  }
+  
+  .vip-stat-value {
+    font-size: 24px !important;
+  }
+  
+  .vip-stat-icon {
+    width: 40px !important;
+    height: 40px !important;
+    font-size: 20px !important;
+  }
+  
+  /* Column headers */
+  .vip-column-header {
+    padding: 12px 16px !important;
+  }
+  
+  .vip-column-header h3 {
+    font-size: 14px !important;
+  }
+  
+  /* Notification panel full width on mobile */
+  .vip-notification-panel {
+    position: fixed !important;
+    top: 60px !important;
+    right: 10px !important;
+    left: 10px !important;
+    width: auto !important;
+    max-width: none !important;
   }
 }
 
-@media (max-width: 768px) {
+/* ==================== TABLET (769px - 1024px) ==================== */
+@media (min-width: 769px) and (max-width: 1024px) {
   .vip-sidebar {
-    transform: translateX(-100%);
-    position: fixed;
-  }
-  
-  .vip-sidebar.collapsed {
-    transform: translateX(0);
-    width: 280px;
+    width: 240px !important;
   }
   
   .vip-main {
-    margin-left: 0 !important;
-    padding: 20px;
+    margin-left: 240px !important;
+    padding: 25px 25px !important;
   }
   
-  .vip-stats-grid {
-    grid-template-columns: 1fr;
+  .vip-greeting {
+    font-size: 24px !important;
+  }
+  
+  .vip-stat-value {
+    font-size: 22px !important;
+  }
+  
+  .vip-stat-card {
+    padding: 15px !important;
+  }
+  
+  .vip-columns {
+    gap: 16px !important;
+  }
+}
+
+/* ==================== SMALL PHONES (max-width: 480px) ==================== */
+@media (max-width: 480px) {
+  .vip-main {
+    padding: 15px 12px 15px 12px !important;
+  }
+  
+  .vip-greeting {
+    font-size: 18px !important;
+  }
+  
+  .vip-stat-value {
+    font-size: 20px !important;
+  }
+  
+  .vip-stat-label {
+    font-size: 10px !important;
+  }
+  
+  .vip-column-header h3 {
+    font-size: 13px !important;
+  }
+  
+  .vip-card-service {
+    font-size: 12px !important;
+  }
+  
+  .vip-card-date {
+    font-size: 10px !important;
   }
   
   .vip-time-slots {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr) !important;
   }
+  
+  .vip-book-btn {
+    padding: 8px 16px !important;
+    font-size: 12px !important;
+  }
+  
+  .vip-bell-btn {
+    font-size: 20px !important;
+  }
+  
+  .vip-modal {
+    padding: 20px !important;
+    width: 95% !important;
+  }
+  
+  .vip-modal-header h2 {
+    font-size: 20px !important;
+  }
+}
+
+/* Date picker wrapper */
+.vip-date-wrapper {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.vip-date-input {
+  flex: 1;
+  padding: 12px;
+  border: 1px solid #E9ECEF;
+  border-radius: 10px;
+  font-size: 14px;
+  font-family: inherit;
+  background: white;
+  cursor: pointer;
+}
+
+.vip-date-input:focus {
+  outline: none;
+  border-color: #2E86C1;
+  box-shadow: 0 0 0 3px rgba(46,134,193,0.1);
+}
+
+.vip-date-icon-btn {
+  background: #2E86C1;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 15px;
+  cursor: pointer;
+  color: white;
+  font-size: 18px;
+  transition: all 0.2s;
+}
+
+.vip-date-icon-btn:hover {
+  background: #2471A3;
+  transform: scale(1.02);
+}
+
+/* Hide default calendar icon in some browsers */
+.vip-date-input::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  width: 0;
+  padding: 0;
+  margin: 0;
+}
+
+/* For Firefox */
+.vip-date-input::-moz-calendar-picker-indicator {
+  opacity: 0;
+  width: 0;
+  padding: 0;
+  margin: 0;
 }

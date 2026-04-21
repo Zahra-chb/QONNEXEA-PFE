@@ -97,6 +97,34 @@ const QueuePage = () => {
     }
   }, [storedTicket, serviceCode, serviceName, ticketNumber, ticketId]);
   
+    // NEW: Refresh data when navigating to this page
+  useEffect(() => {
+    const refreshData = async () => {
+      if (ticketNumber && ticketNumber !== 'Waiting...' && ticketNumber !== 'Unknown') {
+        try {
+          const positionResponse = await ticketService.getTicketPosition(ticketNumber);
+          if (positionResponse.success) {
+            const newPosition = positionResponse.data.position;
+            const newAhead = Math.max(0, newPosition - 1);
+            const newWaitTime = calculateWaitTime(newPosition, serviceCode);
+            
+            setLivePosition(newPosition);
+            setQueueData(prev => ({
+              ...prev,
+              position: newPosition,
+              ahead: newAhead,
+              waitTime: newWaitTime
+            }));
+          }
+        } catch (err) {
+          console.error('Error refreshing position:', err);
+        }
+      }
+    };
+    
+    refreshData();
+  }, [location.key]);
+
   useEffect(() => {
     let interval = null;
     let isMounted = true;
@@ -182,8 +210,8 @@ const QueuePage = () => {
       isMounted = false;
       if (interval) clearInterval(interval);
     };
-  }, [ticketNumber]);
-  
+  }, [ticketNumber, location.key]);
+    
   const handleSatisfaction = () => {
     const savedTicket = localStorage.getItem('currentTicket');
     let currentTicketId = queueData.ticketId;
