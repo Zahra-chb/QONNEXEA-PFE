@@ -1,12 +1,18 @@
 import Navbar from "../common/Navbar";
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import './FAQ.css';
 
 const FAQ = () => {
-  const navigate = useNavigate();
+  const location = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
   const [openItems, setOpenItems] = useState({});
+
+  // Reset component when route changes
+  useEffect(() => {
+    setSearchTerm('');
+    setOpenItems({});
+  }, [location.key]); // Use location.key to detect navigation
 
   const faqItems = [
     { id: 1, question: "Is my personal data safe when using QONNEXA?", answer: "Yes. All personal information is processed securely and used only for queue management purposes. We do not share your data with third parties without your consent." },
@@ -30,9 +36,7 @@ const FAQ = () => {
     <div className="faq-page">
       <Navbar />
       <div className="faq-container">
-        <div className="faq-header">
-          <h1 className="faq-main-title">Frequently Asked Questions</h1>
-        </div>
+        <h1 className="faq-main-title">Frequently Asked Questions</h1>
         
         <div className="faq-search-section">
           <input
@@ -45,8 +49,6 @@ const FAQ = () => {
         </div>
 
         <div className="faq-content">
-          <h2 className="faq-title">FAQ</h2>
-          
           <div className="faq-list">
             {filteredFaq.length === 0 ? (
               <p className="no-results">No questions found matching your search.</p>

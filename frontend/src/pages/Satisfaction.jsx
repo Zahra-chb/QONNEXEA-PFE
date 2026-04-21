@@ -1,4 +1,4 @@
-// frontend/src/pages/Satisfaction.jsx
+// frontend/src/pages/Satisfaction.jsx - COMPLETE FIXED VERSION (NO ERRORS)
 
 import Navbar from "../common/Navbar";
 import React, { useState, useEffect } from 'react';
@@ -12,27 +12,24 @@ const Satisfaction = () => {
   
   // Basic rating
   const [rating, setRating] = useState(0);
-  const [hover, setHover] = useState(0);
   const [comments, setComments] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // NEW QUESTIONS
-  const [visitSatisfaction, setVisitSatisfaction] = useState(0);
+  // Questions
   const [waitingAcceptable, setWaitingAcceptable] = useState(null);
   const [waitingComment, setWaitingComment] = useState('');
   const [serviceQuality, setServiceQuality] = useState(0);
   const [clarityInfo, setClarityInfo] = useState(null);
   const [easeOfUse, setEaseOfUse] = useState(0);
-  const [improvement, setImprovement] = useState('');
 
   // Ticket state
   const [ticketNumber, setTicketNumber] = useState('Unknown');
   const [ticketServiceName, setTicketServiceName] = useState('Unknown');
   const [ticketId, setTicketId] = useState(null);
 
-  // Load ticket information
+  // Load ticket information on page load
   useEffect(() => {
     const loadTicketInfo = () => {
       // 1. Try from location.state
@@ -45,7 +42,7 @@ const Satisfaction = () => {
         return;
       }
       
-      // 2. Try from completedTicket (new)
+      // 2. Try from completedTicket
       const completedTicket = localStorage.getItem('completedTicket');
       if (completedTicket) {
         try {
@@ -58,7 +55,7 @@ const Satisfaction = () => {
         } catch(e) {}
       }
       
-      // 3. Try from completedTicketData (old)
+      // 3. Try from completedTicketData
       const savedTicketData = localStorage.getItem('completedTicketData');
       if (savedTicketData) {
         try {
@@ -93,7 +90,7 @@ const Satisfaction = () => {
     };
     
     loadTicketInfo();
-  }, [location, navigate]);
+  }, [location.key, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -139,8 +136,6 @@ const Satisfaction = () => {
             key={star} 
             className={`star ${star <= (value || 0) ? 'filled' : ''}`} 
             onClick={() => setValue(star)} 
-            onMouseEnter={() => setHover(star)} 
-            onMouseLeave={() => setHover(0)}
           >
             ★
           </span>
@@ -192,9 +187,7 @@ const Satisfaction = () => {
       <Navbar />
       <div className="satisfaction-container">
         <div className="ticket-info-simple">
-          <span className="ticket-label-simple">Ticket</span>
           <span className="ticket-number-simple">{ticketNumber}</span>
-          <span className="ticket-service-simple">{ticketServiceName}</span>
         </div>
         
         <h1 className="satisfaction-title">How was your experience?</h1>
@@ -229,18 +222,6 @@ const Satisfaction = () => {
           
           {/* Question 5: Ease of Use */}
           <StarRating value={easeOfUse} setValue={setEaseOfUse} label="Was the ticketing and tracking system easy to use?" />
-          
-          {/* Question 6: Improvement suggestions */}
-          <div className="improvement-section">
-            <p className="rating-question-label">What could we improve to make your experience better?</p>
-            <textarea
-              className="comments-input"
-              placeholder="Share your suggestions..."
-              value={improvement}
-              onChange={(e) => setImprovement(e.target.value)}
-              rows="3"
-            />
-          </div>
           
           {/* Additional comments */}
           <div className="comments-section">

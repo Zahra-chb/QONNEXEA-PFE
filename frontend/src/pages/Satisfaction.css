@@ -564,50 +564,37 @@
   color: #e9ecef;
 }
 
-/* Responsive */
+.ticket-info-simple {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 15px;
+  background: white;
+  padding: 15px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+.ticket-number-simple {
+  font-size: 28px;
+  font-weight: bold;
+  color: #0B2E59;
+  font-family: monospace;
+}
+
+.ticket-service-simple {
+  font-size: 16px;
+  color: #D71920;
+  font-weight: 500;
+}
+
 @media (max-width: 768px) {
-  .satisfaction-navbar {
-    padding: 10px 20px;
+  .ticket-number-simple {
+    font-size: 22px;
   }
-  
-  .nav-right .nav-item:not(:last-child) {
-    display: none;
-  }
-  
-  .mobile-menu-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  
-  .satisfaction-container {
-    margin: 20px auto;
-  }
-  
-  .satisfaction-title {
-    font-size: 24px;
-  }
-  
-  .satisfaction-subtitle {
-    font-size: 16px;
-  }
-  
-  .satisfaction-form {
-    padding: 20px;
-  }
-  
-  .criteria-grid {
-    grid-template-columns: 1fr;
-  }
-  
-  .star {
-    font-size: 30px;
-  }
-  
-  .ticket-info-card {
-    flex-direction: column;
-    text-align: center;
-    gap: 10px;
+  .ticket-service-simple {
+    font-size: 14px;
   }
 }
 /* New styles for satisfaction questions */
@@ -683,32 +670,9 @@
   border-radius: 12px;
 }
 
-.ticket-info-simple {
-  display: flex;
-  justify-content: center;
-  align-items: baseline;
-  gap: 15px;
-  background: white;
-  padding: 15px;
-  border-radius: 12px;
-  margin-bottom: 20px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-}
-
 .ticket-label-simple {
   font-size: 14px;
   color: #666;
 }
 
-.ticket-number-simple {
-  font-size: 24px;
-  font-weight: bold;
-  color: #0B2E59;
-  font-family: monospace;
-}
 
-.ticket-service-simple {
-  font-size: 14px;
-  color: #D71920;
-  font-weight: 500;
-}

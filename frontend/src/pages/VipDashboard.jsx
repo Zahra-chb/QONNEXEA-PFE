@@ -28,7 +28,9 @@ const VipDashboard = ({ user, onLogout }) => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const notificationPanelRef = useRef(null);
+  const sidebarRef = useRef(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
   const [clientAppointments, setClientAppointments] = useState({
     waiting: [],
@@ -37,15 +39,32 @@ const VipDashboard = ({ user, onLogout }) => {
   });
   
   const [formData, setFormData] = useState({
-    serviceId: '',
-    serviceCode: '',
-    date: '',
-    time: '',
-    branch: 'Algiers Main',
-    notes: ''
-  });
+  serviceId: '',
+  serviceCode: '',
+  date: new Date().toISOString().split('T')[0],  // Set today's date as default
+  time: '',
+  branch: 'Algiers Main',
+  notes: ''
+});
   
   const getToken = () => localStorage.getItem('token') || localStorage.getItem('auth_token');
+  
+  // Close sidebar when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (mobileMenuOpen && sidebarRef.current && !sidebarRef.current.contains(event.target)) {
+        // Don't close if clicking on the menu button
+        if (!event.target.closest('.vip-menu-btn')) {
+          setMobileMenuOpen(false);
+        }
+      }
+    };
+    
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [mobileMenuOpen]);
   
   const refreshAppointments = useCallback(async () => {
     try {
@@ -327,11 +346,21 @@ const VipDashboard = ({ user, onLogout }) => {
 
   const renderAppointments = () => (
     <div className="vip-appointments-container">
-      {/* Welcome Section */}
+      {/* Welcome Section with Menu Button */}
       <div className="vip-welcome-section">
-        <div>
-          <h1 className="vip-greeting">Welcome back, <span className="vip-name">{user?.first_name || 'VIP Client'}</span></h1>
-          <p className="vip-subtitle">Manage your VIP appointments and track your requests.</p>
+        <div className="vip-welcome-left">
+          <div className="vip-menu-btn-wrapper">
+            <button 
+              className="vip-menu-btn"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            >
+              ☰
+            </button>
+            <div>
+              <h1 className="vip-greeting">Welcome back, <span className="vip-name">{user?.first_name || 'VIP'}</span></h1>
+              <p className="vip-subtitle">Manage your VIP appointments and track your requests.</p>
+            </div>
+          </div>
         </div>
         <div className="vip-header-actions">
           <NotificationBell />
@@ -464,10 +493,35 @@ const VipDashboard = ({ user, onLogout }) => {
             </select>
           </div>
           
-          <div className="vip-form-group">
-            <label>Date *</label>
-            <input type="date" name="date" value={formData.date} onChange={handleInputChange} required min={today} />
-          </div>
+<div className="vip-form-group">
+  <label>Date *</label>
+  <div className="vip-date-wrapper">
+    <input 
+      type="date" 
+      name="date" 
+      id="appointment-date"
+      value={formData.date} 
+      onChange={(e) => {
+        setFormData({ ...formData, date: e.target.value, time: '' });
+      }} 
+      required 
+      min={today}
+      className="vip-date-input"
+    />
+    <button 
+      type="button"
+      className="vip-date-icon-btn"
+      onClick={() => {
+        const dateInput = document.getElementById('appointment-date');
+        if (dateInput) {
+          dateInput.showPicker();
+        }
+      }}
+    >
+      📅
+    </button>
+  </div>
+</div>
           
           {formData.date && (
             <div className="vip-form-group">
@@ -525,48 +579,43 @@ const VipDashboard = ({ user, onLogout }) => {
   return (
     <div className="vip-dashboard">
       {/* Sidebar */}
-      <div className={`vip-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+      <div ref={sidebarRef} className={`vip-sidebar ${mobileMenuOpen ? 'open' : ''}`}>
         <div className="vip-sidebar-header">
           <div className="vip-logo-area">
             <img src={agbLogo} alt="AGB" className="vip-sidebar-logo" />
-            {!sidebarCollapsed && (
-              <div className="vip-logo-text">
-                <h2>QONNEXA</h2>
-                <p>VIP Portal</p>
-              </div>
-            )}
+            <div className="vip-logo-text">
+              <h2>QONNEXA</h2>
+              <p>VIP Portal</p>
+            </div>
           </div>
-          <button className="vip-sidebar-toggle" onClick={() => setSidebarCollapsed(!sidebarCollapsed)}>
-            {sidebarCollapsed ? '▶' : '◀'}
-          </button>
         </div>
 
         <div className="vip-user-info">
           <div className="vip-avatar">⭐</div>
-          {!sidebarCollapsed && (
-            <>
-              <div className="vip-user-name">{user?.first_name} {user?.last_name}</div>
-              <div className="vip-user-role">Premium VIP Client</div>
-            </>
-          )}
+          <div className="vip-user-name">{user?.first_name} {user?.last_name}</div>
+          <div className="vip-user-role">Premium VIP Client</div>
         </div>
 
         <nav className="vip-sidebar-nav">
           <button className="vip-nav-item active">
             <span className="vip-nav-icon">📅</span>
-            {!sidebarCollapsed && <span className="vip-nav-label">Appointments</span>}
+            <span className="vip-nav-label">Appointments</span>
           </button>
           <button onClick={onLogout} className="vip-nav-item logout">
             <span className="vip-nav-icon">🚪</span>
-            {!sidebarCollapsed && <span className="vip-nav-label">Logout</span>}
+            <span className="vip-nav-label">Logout</span>
           </button>
         </nav>
-
-        
       </div>
 
+      {/* Overlay for mobile */}
+      <div 
+        className={`vip-sidebar-overlay ${mobileMenuOpen ? 'open' : ''}`}
+        onClick={() => setMobileMenuOpen(false)}
+      ></div>
+
       {/* Main Content */}
-      <div className={`vip-main ${sidebarCollapsed ? 'expanded' : ''}`}>
+      <div className={`vip-main ${mobileMenuOpen ? 'blur-background' : ''}`}>
         {renderAppointments()}
       </div>
 

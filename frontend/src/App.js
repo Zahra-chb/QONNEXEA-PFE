@@ -31,49 +31,49 @@ function App() {
   const [employeeUser, setEmployeeUser] = useState(null);
   const [adminUser, setAdminUser] = useState(null);
   const [superAdminUser, setSuperAdminUser] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Session restoration
-useEffect(() => {
-  const token = localStorage.getItem('token');
-  const userStr = localStorage.getItem('user');
-  
-  if (token && userStr) {
-    try {
-      const user = JSON.parse(userStr);
-      console.log('🔄 Session restored:', user.email, 'role:', user.role);
-      
-      if (user.role === 'super_admin') {
-        setSuperAdminUser(user);
-      } else if (user.role === 'admin' || user.role === 'counter_admin') {
-        setAdminUser(user);
-      } else if (user.role === 'employee') {
-        setEmployeeUser(user);
-      } else if (user.is_vip || user.role === 'vip_client') {
-        setVipUser(user);
-      }
-    } catch (e) {
-      console.error('Error:', e);
-    }
-  }
-}, []);
-
-// Dans App.js, après le useEffect existant
-useEffect(() => {
-  const handleStorageChange = () => {
+  useEffect(() => {
     const token = localStorage.getItem('token');
     const userStr = localStorage.getItem('user');
     
-    if (!token || !userStr) {
-      setAdminUser(null);
-      setSuperAdminUser(null);
-      setEmployeeUser(null);
-      setVipUser(null);
+    if (token && userStr) {
+      try {
+        const user = JSON.parse(userStr);
+        console.log('🔄 Session restored:', user.email, 'role:', user.role);
+        
+        if (user.role === 'super_admin') {
+          setSuperAdminUser(user);
+        } else if (user.role === 'admin' || user.role === 'counter_admin') {
+          setAdminUser(user);
+        } else if (user.role === 'employee') {
+          setEmployeeUser(user);
+        } else if (user.is_vip || user.role === 'vip_client') {
+          setVipUser(user);
+        }
+      } catch (e) {
+        console.error('Error:', e);
+      }
     }
-  };
-  
-  window.addEventListener('storage', handleStorageChange);
-  return () => window.removeEventListener('storage', handleStorageChange);
-}, []);
+  }, []);
+
+  useEffect(() => {
+    const handleStorageChange = () => {
+      const token = localStorage.getItem('token');
+      const userStr = localStorage.getItem('user');
+      
+      if (!token || !userStr) {
+        setAdminUser(null);
+        setSuperAdminUser(null);
+        setEmployeeUser(null);
+        setVipUser(null);
+      }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
 
   // Handle logout for all roles
   const handleLogout = () => {
@@ -85,9 +85,18 @@ useEffect(() => {
     setSuperAdminUser(null);
   };
 
+  // Listen for route changes
+  useEffect(() => {
+    const handleRouteChange = () => {
+      setRefreshKey(prev => prev + 1);
+    };
+    window.addEventListener('popstate', handleRouteChange);
+    return () => window.removeEventListener('popstate', handleRouteChange);
+  }, []);
+
   return (
     <Router>
-      <div className="App">
+      <div className="App" key={refreshKey}>
         <Routes>
           {/* ===== PUBLIC PAGES ===== */}
           <Route path="/" element={<Tablet />} />
@@ -98,6 +107,7 @@ useEffect(() => {
           <Route path="/create-ticket" element={<CreateTicket />} />
           <Route path="/faq" element={<FAQ />} />
           <Route path="/support" element={<SupportChat />} />
+          <Route path="/support-chat" element={<SupportChat />} />
 
           {/* ===== TICKET TRACKING ===== */}
           <Route path="/queue" element={<QueuePage />} />
@@ -141,41 +151,36 @@ useEffect(() => {
           />
 
           {/* ===== ADMIN (Counter Manager) ===== */}
-          
-                    {/* ===== ADMIN (Counter Manager) ===== */}
           <Route path="/admin-login" element={<AdminLogin />} />
           <Route
-  path="/admin"
-  element={
-    adminUser ? (
-      <CounterAdminDashboard
-        admin={adminUser}
-        onLogout={handleLogout}
-      />
-    ) : (
-      <Navigate to="/admin-login" replace />
-    )
-  }
-/>
+            path="/admin"
+            element={
+              adminUser ? (
+                <CounterAdminDashboard
+                  admin={adminUser}
+                  onLogout={handleLogout}
+                />
+              ) : (
+                <Navigate to="/admin-login" replace />
+              )
+            }
+          />
 
           {/* ===== SUPER ADMIN ===== */}
           <Route path="/superadmin-login" element={<SuperAdminLogin />} />
-          // frontend/src/App.js
-// Vérifiez que cette route existe (vers ligne 80-90)
-
-<Route
-  path="/superadmin"
-  element={
-    superAdminUser ? (
-      <SuperAdminDashboard
-        admin={superAdminUser}
-        onLogout={handleLogout}
-      />
-    ) : (
-      <Navigate to="/superadmin-login" replace />
-    )
-  }
-/>
+          <Route
+            path="/superadmin"
+            element={
+              superAdminUser ? (
+                <SuperAdminDashboard
+                  admin={superAdminUser}
+                  onLogout={handleLogout}
+                />
+              ) : (
+                <Navigate to="/superadmin-login" replace />
+              )
+            }
+          />
 
           {/* ===== COUNTER ADMIN DASHBOARD (alias) ===== */}
           <Route
@@ -191,7 +196,6 @@ useEffect(() => {
               )
             }
           />
-
 
           {/* ===== NEW VIP APPOINTMENT ROUTES ===== */}
           <Route path="/admin/vip-appointments" element={<VIPAppointments />} />

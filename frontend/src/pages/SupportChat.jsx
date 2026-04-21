@@ -1,17 +1,28 @@
-// frontend/src/pages/SupportChat.jsx
 import React, { useState, useRef, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import Navbar from '../common/Navbar';
 import './SupportChat.css';
 
 const API_URL = 'http://localhost:8001';
 
 const SupportChat = () => {
+  const location = useLocation();
   const [messages, setMessages] = useState([
     { sender: 'bot', text: "Hello! I'm the QONNEXA assistant. Ask me anything about AGB Bank.", time: new Date().toLocaleTimeString() }
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef(null);
+
+  // Reset chat when navigating to this page
+  useEffect(() => {
+    // Reset messages to default when page loads
+    setMessages([
+      { sender: 'bot', text: "Hello! I'm the QONNEXA assistant. Ask me anything about AGB Bank.", time: new Date().toLocaleTimeString() }
+    ]);
+    setInput('');
+    scrollToBottom();
+  }, [location.key]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
