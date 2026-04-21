@@ -6,6 +6,17 @@ import os
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+
+def summarize_answer(answer, max_words=60):
+    """
+    Raccourcit la réponse à max_words mots
+    Exemple: 500 mots → 60 mots + "..."
+    """
+    words = answer.split()
+    if len(words) > max_words:
+        short_answer = ' '.join(words[:max_words]) + '...'
+        return short_answer
+    return answer
 app = Flask(__name__)
 CORS(app)
 
@@ -38,9 +49,10 @@ def ask():
     
     if best_score > 0.3:
         best_match = qa_pairs[best_index]
+        short_answer = summarize_answer(best_match["answer"])
         return jsonify({
             "success": True,
-            "answer": best_match["answer"],
+            "answer": short_answer,
             "source": best_match["question"]
         })
     else:
