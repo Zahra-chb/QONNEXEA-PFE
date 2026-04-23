@@ -1,5 +1,7 @@
 // frontend/src/services/ticketService.js
-import { API_URL } from '../config';
+
+// ⚠️ IMPORTANT: Utilise la même IP que dans config.js
+const API_URL = 'http://10.70.106.243:5000';
 
 const getToken = () => {
   return localStorage.getItem('auth_token') || localStorage.getItem('token') || '';
@@ -9,10 +11,13 @@ const ticketService = {
   // Get all services
   getServices: async () => {
     try {
+      console.log('📡 Fetching services from:', `${API_URL}/api/services`);
       const response = await fetch(`${API_URL}/api/services`);
       const data = await response.json();
+      console.log('✅ Services received:', data);
       return data;
     } catch (error) {
+      console.error('❌ Error fetching services:', error);
       return { success: false, error: error.message, services: [] };
     }
   },
@@ -20,14 +25,17 @@ const ticketService = {
   // Create normal ticket
   createNormalTicket: async (serviceCode, customerName = 'Customer', ticketType = 'virtual') => {
     try {
+      console.log('📡 Creating ticket for service:', serviceCode);
       const response = await fetch(`${API_URL}/api/tickets/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ serviceCode, customerName, ticketType })
       });
       const data = await response.json();
+      console.log('✅ Ticket created:', data);
       return data;
     } catch (error) {
+      console.error('❌ Error creating ticket:', error);
       return { success: false, error: error.message };
     }
   },

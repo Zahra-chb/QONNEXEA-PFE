@@ -9,11 +9,8 @@ class QRService {
   }
 
   getCurrentHost() {
-    const hostname = window.location.hostname;
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      return 'localhost';
-    }
-    return hostname;
+    // ✅ Force l'IP du réseau
+    return '10.70.106.243';
   }
 
   generateToken() {
@@ -60,11 +57,10 @@ class QRService {
   
   getCurrentQRUrl() {
     const token = this.getCurrentToken();
-    // Use dynamic hostname instead of hardcoded IP
-    const hostname = this.getCurrentHost();
+    const hostname = '10.70.106.243';
     const port = '3000';
     
-    console.log('Generating QR URL with hostname:', hostname, 'token:', token);
+    console.log('📱 QR URL:', `http://${hostname}:${port}/qonnexea?token=${token}`);
     
     return `http://${hostname}:${port}/qonnexea?token=${token}`;
   }

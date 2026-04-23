@@ -50,8 +50,8 @@ const io = new Server(server, {
       'http://localhost:3000',
       'http://127.0.0.1:3000',
       /////////////////
-      'http://10.221.59.243:3000',   // ← YOUR NEW IP
-      'http://10.221.59.243:5000'    // ← YOUR NEW IP
+      'http://10.70.106.243:3000',   // ← YOUR NEW IP
+      'http://10.70.106.243:5000'    // ← YOUR NEW IP
     ],
     credentials: true
   }
@@ -260,28 +260,40 @@ app.use(mongoSanitize());
 app.use(hpp());
 
 // 5. CORS configuré
+// CORS configuration - FIXED
+
 const corsOptions = {
-  origin: [
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-    'http://10.221.59.243:3000',   // ← YOUR NEW IP
-    'http://10.221.59.243:5000'    // ← YOUR NEW IP
-  ],
+  origin: function(origin, callback) {
+    if (!origin) return callback(null, true);
+    
+    const allowedOrigins = [
+      'http://localhost:3000',
+      'http://127.0.0.1:3000',
+      'http://10.70.106.243:3000',
+      'http://10.70.106.243:5000',
+      'http://10.221.59.243:3000',
+      'http://10.221.59.243:5000',
+      'http://10.70.106.88:3000'
+    ];
+    
+    if (allowedOrigins.indexOf(origin) !== -1 || !origin) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],  // ← FIXED: PUT in quotes
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin'],
+  exposedHeaders: ['Content-Length', 'X-Requested-With']
 };
 
 app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
-// Ajoutez ça juste après app.use(cors(corsOptions));
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
-  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
-  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Credentials', 'true');
-  next();
-});
+// Handle preflight requests explicitly
+app.options('*', cors(corsOptions));
+
 
 // 6. Rate limiting
 const createLimiter = (windowMs, max) => rateLimit({
@@ -2625,7 +2637,7 @@ console.log('✅ Database sync skipped (tables already exist)');      console.lo
       console.log('='.repeat(70));
       console.log(`✅ Local access: http://localhost:${PORT}`);
       //////////////////////////////////////////
-      console.log(`✅ Network access: http://10.191.13.243:${PORT}`);
+     console.log(`✅ Network access: http://10.70.106.243:${PORT}`);
       console.log(`✅ WebSocket server ready`);
       console.log(`✅ Health check: http://localhost:${PORT}/health`);
       console.log('\n📋 TICKET MANAGEMENT:');
