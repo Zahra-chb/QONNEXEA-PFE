@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import ticketService from '../services/ticketService';
 import agbLogo from '../assets/agb-logo.png';
 import ticketOnlineImage from '../assets/ticketonline.png';
 import './CreateTicket.css';
+
+const API_URL = 'http://10.30.97.243:5000';
 
 const CreateTicket = () => {
   const navigate = useNavigate();
@@ -18,17 +19,20 @@ const CreateTicket = () => {
     const loadServices = async () => {
       try {
         setLoading(true);
-        const response = await ticketService.getServices();
+        console.log('📡 Fetching from:', `${API_URL}/api/services`);
+        const response = await fetch(`${API_URL}/api/services`);
+        const data = await response.json();
+        console.log('📡 Response:', data);
         
-        if (response.success && response.services && response.services.length > 0) {
-          setServices(response.services);
+        if (data.success && data.services && data.services.length > 0) {
+          setServices(data.services);
           setError('');
         } else {
           setError('No services available');
         }
       } catch (err) {
         console.error('Error in loadServices:', err);
-        setError('Cannot connect to backend.');
+        setError('Cannot connect to backend. Please make sure backend is running on port 5000');
       } finally {
         setLoading(false);
       }
@@ -44,30 +48,38 @@ const CreateTicket = () => {
       setCreating(true);
       setError('');
       
-      const response = await ticketService.createNormalTicket(
-        service.name,
-        'Mobile User',
-        'virtual'
-      );
+      console.log('📡 Creating ticket for:', service.name);
+      const response = await fetch(`${API_URL}/api/tickets/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          serviceCode: service.name, 
+          customerName: 'Mobile User', 
+          ticketType: 'virtual' 
+        })
+      });
+      const data = await response.json();
+      console.log('📡 Ticket response:', data);
       
-      if (response.success && response.ticket) {
+      if (data.success && data.ticket) {
         const ticketToSave = {
-          id: response.ticket.id,
-          number: response.ticket.number,
-          service: response.ticket.service,
+          id: data.ticket.id,
+          number: data.ticket.number,
+          service: data.ticket.service,
           service_code: service.name,
-          position_in_queue: response.ticket.position_in_queue || 1,
-          estimated_wait: response.ticket.estimated_wait,
+          position_in_queue: data.ticket.position_in_queue || 1,
+          estimated_wait: data.ticket.estimated_wait,
           code: service.name,
-          ticket_number: response.ticket.number
+          ticket_number: data.ticket.number
         };
         
         localStorage.setItem('currentTicket', JSON.stringify(ticketToSave));
-        navigate('/queue', { state: { ticket: response.ticket } });
+        navigate('/queue', { state: { ticket: data.ticket } });
       } else {
-        setError(response.error || 'Error creating ticket');
+        setError(data.error || 'Error creating ticket');
       }
     } catch (err) {
+      console.error('Error:', err);
       setError('Failed to create ticket. Please try again.');
     } finally {
       setCreating(false);
@@ -96,14 +108,15 @@ const CreateTicket = () => {
   if (loading) {
     return (
       <div className="create-ticket-page">
-        <div className="loading-spinner">Loading services...</div>
+        <div className="loading-spinner" style={{ textAlign: 'center', padding: '50px' }}>
+          Loading services...
+        </div>
       </div>
     );
   }
 
   return (
     <div className="create-ticket-page">
-      {/* Navbar */}
       <nav className="create-ticket-navbar">
         <div className="nav-logo-section">
           <img src={agbLogo} alt="AGB" className="nav-logo" />
@@ -114,9 +127,7 @@ const CreateTicket = () => {
         </div>
       </nav>
 
-      {/* Main Content - Horizontal Split */}
       <div className="create-ticket-main">
-        {/* Left Side - Services */}
         <div className="services-container">
           <h2 className="services-title">Choose Your Service</h2>
           
@@ -150,7 +161,6 @@ const CreateTicket = () => {
           )}
         </div>
 
-        {/* Right Side - Animated Image */}
         <div className="illustration-container">
           <div className="animated-image-wrapper">
             <img 

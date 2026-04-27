@@ -1,5 +1,5 @@
 // frontend/src/config.js
-const NETWORK_IP = '10.70.106.243';  // ← YOUR BACKEND IP
+const NETWORK_IP = '10.30.97.243';
 
 export const API_URL = `http://${NETWORK_IP}:5000`;
 export const SOCKET_URL = `http://${NETWORK_IP}:5000`;

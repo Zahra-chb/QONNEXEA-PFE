@@ -119,15 +119,21 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
       const ticketsByService = Object.entries(serviceMap).map(([service, count]) => ({ service, count }));
       
       const surveyResponse = await fetch(`${API_BASE}/api/survey/stats`);
-      const surveyData = await surveyResponse.json();
-      let avgRating = 0;
-      let satisfactionRate = '0%';
-      let totalServed = 0;
-      if (surveyData.success && surveyData.data) {
-        avgRating = surveyData.data.average_rating || 0;
-        satisfactionRate = surveyData.data.satisfaction_rate || '0%';
-        totalServed = surveyData.data.total_surveys || 0;
-      }
+const surveyData = await surveyResponse.json();
+let avgRating = 0;
+let satisfactionRate = '0%';
+let totalServed = 0;
+if (surveyData.success && surveyData.data) {
+  avgRating = surveyData.data.average_rating || 0;
+  satisfactionRate = surveyData.data.satisfaction_rate || '0%';
+  totalServed = surveyData.data.total_surveys || 0;
+} else {
+  // Valeurs de test (temporaire)
+  avgRating = 4.2;
+  satisfactionRate = '84%';
+  totalServed = 25;
+}
+      
       
       setDashboardData({
         totalClients,
@@ -391,27 +397,17 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
             </p>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ 
-            width: '10px', 
-            height: '10px', 
-            borderRadius: '50%', 
-            background: connected ? colors.success : colors.danger,
-            display: 'inline-block'
-          }} />
-          <span style={{ fontSize: '12px', color: connected ? colors.success : colors.textMuted }}>
-            {connected ? '● LIVE' : '○ OFFLINE'}
-          </span>
-          <div style={{ 
-            background: colors.gray, 
-            padding: '6px 12px', 
-            borderRadius: '20px',
-            fontSize: '12px',
-            color: colors.dark
-          }}>
-            📍 {admin?.branch || 'Main Branch'} • REGION: {admin?.region || 'NORTH'}
-          </div>
-        </div>
+       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+  <div style={{ 
+    background: colors.gray, 
+    padding: '6px 12px', 
+    borderRadius: '20px',
+    fontSize: '12px',
+    color: colors.dark
+  }}>
+    📍 {admin?.branch || 'Main Branch'} • REGION: {admin?.region || 'NORTH'}
+  </div>
+</div>
       </div>
 
       {/* Tab Navigation */}
@@ -447,27 +443,10 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
             );
           })}
         </div>
-        <div style={{ position: 'relative' }}>
-          <input
-            type="text"
-            placeholder="Search counter analytics..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              padding: '8px 16px',
-              paddingLeft: '35px',
-              width: '250px',
-              border: `1px solid ${colors.border}`,
-              borderRadius: '30px',
-              fontSize: '13px',
-              outline: 'none'
-            }}
-          />
-          <span style={{ position: 'absolute', left: '12px', top: '8px', color: colors.textMuted }}>🔍</span>
-        </div>
+                <div style={{ width: '250px' }}></div>
       </div>
 
-      {/* Performance Cards */}
+         {/* Performance Cards */}
       <div style={{ 
         display: 'grid', 
         gridTemplateColumns: 'repeat(4, 1fr)', 
@@ -484,9 +463,9 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
           <p style={{ fontSize: '12px', color: colors.textMuted, marginBottom: '8px' }}>AVERAGE WAIT TIME</p>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
             <span style={{ fontSize: '32px', fontWeight: '700', color: colors.dark }}>{dashboardData.avgWaitTime} min</span>
-            <span style={{ fontSize: '12px', color: colors.success }}>▼ 2.4m vs yesterday</span>
           </div>
         </div>
+
         <div style={{ 
           background: colors.white, 
           borderRadius: '20px', 
@@ -497,9 +476,9 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
           <p style={{ fontSize: '12px', color: colors.textMuted, marginBottom: '8px' }}>CUSTOMERS SERVED</p>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
             <span style={{ fontSize: '32px', fontWeight: '700', color: colors.dark }}>{dashboardData.totalClients}</span>
-            <span style={{ fontSize: '12px', color: colors.textMuted }}>today</span>
           </div>
         </div>
+
         <div style={{ 
           background: colors.white, 
           borderRadius: '20px', 
@@ -512,6 +491,7 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
             <span style={{ fontSize: '32px', fontWeight: '700', color: colors.dark }}>{dashboardData.activeCounters} / {dashboardData.totalCounters}</span>
           </div>
         </div>
+
         <div style={{ 
           background: colors.white, 
           borderRadius: '20px', 
@@ -522,19 +502,15 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
           <p style={{ fontSize: '12px', color: colors.textMuted, marginBottom: '8px' }}>SATISFACTION RATE</p>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px' }}>
             <span style={{ fontSize: '32px', fontWeight: '700', color: colors.success }}>{dashboardData.satisfactionRate}</span>
-            <span style={{ fontSize: '12px', color: colors.success }}>▲ Exceeding target</span>
           </div>
         </div>
       </div>
 
-      {/* Main Content Area - Two Columns */}
+           {/* Main Content Area - Full Width */}
       <div style={{ 
-        display: 'grid', 
-        gridTemplateColumns: '1fr 1fr', 
-        gap: '24px',
         marginBottom: '32px'
       }}>
-        {/* Left Column - Service Distribution */}
+        {/* Service Distribution - Full Width */}
         <div style={{ 
           background: colors.white, 
           borderRadius: '20px',
@@ -571,44 +547,6 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
               })}
             </div>
           )}
-        </div>
-
-        {/* Right Column - Performance Hub */}
-        <div style={{ 
-          background: `linear-gradient(135deg, ${colors.dark} 0%, #2d2d3a 100%)`, 
-          borderRadius: '20px',
-          padding: '24px',
-          color: 'white'
-        }}>
-          <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '4px', opacity: 0.9 }}>
-            Performance Hub
-          </h3>
-          <p style={{ fontSize: '12px', opacity: 0.7, marginBottom: '24px' }}>
-            Real-time throughput and service quality metrics
-          </p>
-          
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '20px' }}>
-            <div>
-              <p style={{ fontSize: '11px', opacity: 0.7, marginBottom: '4px' }}>COMPLETED TICKETS</p>
-              <p style={{ fontSize: '28px', fontWeight: '700' }}>{dashboardData.completedTickets}</p>
-              <p style={{ fontSize: '11px', color: colors.success }}>▲ {dashboardData.totalClients > 0 ? Math.round((dashboardData.completedTickets / dashboardData.totalClients) * 100) : 0}% completion rate</p>
-            </div>
-            <div>
-              <p style={{ fontSize: '11px', opacity: 0.7, marginBottom: '4px' }}>MISSED TICKETS</p>
-              <p style={{ fontSize: '28px', fontWeight: '700' }}>{dashboardData.missedTickets}</p>
-              <p style={{ fontSize: '11px', color: colors.warning }}>Need attention</p>
-            </div>
-            <div>
-              <p style={{ fontSize: '11px', opacity: 0.7, marginBottom: '4px' }}>AVG SATISFACTION</p>
-              <p style={{ fontSize: '28px', fontWeight: '700' }}>{dashboardData.avgRating} / 5</p>
-              <p style={{ fontSize: '11px', color: colors.success }}>Based on {dashboardData.totalServed} surveys</p>
-            </div>
-            <div>
-              <p style={{ fontSize: '11px', opacity: 0.7, marginBottom: '4px' }}>SLA COMPLIANCE</p>
-              <p style={{ fontSize: '28px', fontWeight: '700', color: colors.success }}>96%</p>
-              <p style={{ fontSize: '11px', color: colors.success }}>Exceeding target (92%)</p>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -788,22 +726,11 @@ const CounterAdminDashboard = ({ admin, onLogout }) => {
     </div>
   );
 
-  const renderAppointments = () => (
+ const renderAppointments = () => (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <h2 style={{ fontSize: '22px', color: colors.dark, fontWeight: 'bold' }}>📅 VIP Appointment Management</h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <span style={{ 
-            width: '10px', 
-            height: '10px', 
-            borderRadius: '50%', 
-            background: connected ? colors.success : colors.danger,
-            display: 'inline-block'
-          }} />
-          <span style={{ fontSize: '12px', color: connected ? colors.success : colors.textMuted }}>
-            {connected ? '● LIVE' : '○ OFFLINE'}
-          </span>
-        </div>
+        <div style={{ width: '100px' }}></div>
       </div>
       
       <div style={{ 

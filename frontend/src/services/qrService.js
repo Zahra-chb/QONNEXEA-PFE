@@ -54,16 +54,11 @@ class QRService {
     }
     return false;
   }
-  
-  getCurrentQRUrl() {
-    const token = this.getCurrentToken();
-    const hostname = '10.70.106.243';
-    const port = '3000';
-    
-    console.log('📱 QR URL:', `http://${hostname}:${port}/qonnexea?token=${token}`);
-    
-    return `http://${hostname}:${port}/qonnexea?token=${token}`;
-  }
+
+getCurrentQRUrl() {
+  const token = this.getCurrentToken();
+  return `http://10.30.97.243:3000/qonnexea?token=${token}`;
+}
   
   validateToken(token) {
     const savedToken = localStorage.getItem('qr_token');

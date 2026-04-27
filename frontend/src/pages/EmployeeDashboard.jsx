@@ -37,11 +37,8 @@ const EmployeeDashboard = () => {
   const [connected, setConnected] = useState(false);
   const [servingTime, setServingTime] = useState(0);
   const [totalServed, setTotalServed] = useState(0);
-  const [performanceStatus, setPerformanceStatus] = useState('Excellent');
+  const [totalCalled, setTotalCalled] = useState(0);
   const [sessionStartTime, setSessionStartTime] = useState(null);
-  const [avgServiceTime, setAvgServiceTime] = useState('14m 20s');
-  const [satisfactionScore, setSatisfactionScore] = useState(4.9);
-  const [peakWaitTime, setPeakWaitTime] = useState('22m 10s');
   const [showAllQueue, setShowAllQueue] = useState(false);
 
   // Load employee from localStorage
@@ -107,41 +104,59 @@ const EmployeeDashboard = () => {
   };
 
   const loadQueueStatus = useCallback(async () => {
-    try {
-      const token = localStorage.getItem('token');
-      
-      const dashboardRes = await fetch(`${API_URL}/api/employee/dashboard`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const dashboardData = await dashboardRes.json();
-      
-      if (dashboardData.success) {
-        setQueueCount(dashboardData.dashboard.stats.waiting_tickets || 0);
-        setTotalServed(dashboardData.dashboard.stats.served_today || 0);
-      }
-      
-      const queueRes = await fetch(`${API_URL}/api/tickets/queue`);
-      const queueData = await queueRes.json();
-      
-      if (queueData.success && queueData.data) {
-        const tickets = (queueData.data.next_tickets || []).map((ticket, index) => ({
-          id: ticket.id || `ticket-${index}`,
-          number: ticket.number,
-          service: ticket.service,
-          serviceName: getServiceFullName(ticket.service),
-          is_vip: ticket.is_vip || false,
-          ticket_type: ticket.ticket_type || 'virtual',
-          created_at: ticket.waiting_since || new Date().toISOString(),
-          status: 'waiting',
-          wait_time: ticket.wait_time || Math.floor(Math.random() * 20) + 5,
-          customer_name: ticket.customer_name || 'Customer'
-        }));
-        setQueueList(tickets);
-      }
-    } catch (error) {
-      console.error('Error loading queue:', error);
+  try {
+    const token = localStorage.getItem('token');
+    
+    const dashboardRes = await fetch(`${API_URL}/api/employee/dashboard`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    const dashboardData = await dashboardRes.json();
+    
+    if (dashboardData.success) {
+      setQueueCount(dashboardData.dashboard.stats.waiting_tickets || 0);
+      setTotalServed(dashboardData.dashboard.stats.served_today || 0);
     }
-  }, [API_URL]);
+    
+    // ✅ NOUVEAU: Compter TOUS les tickets appelés aujourd'hui (y compris annulés/missed)
+    const today = new Date().toISOString().split('T')[0];
+    const ticketsRes = await fetch(`${API_URL}/api/tickets/by-date?date=${today}`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    const ticketsData = await ticketsRes.json();
+    if (ticketsData.success) {
+      // Compter tous les tickets qui ont été appelés (status: called, serving, completed, missed, cancelled)
+      const calledTickets = ticketsData.tickets.filter(t => 
+        t.status === 'called' || 
+        t.status === 'serving' || 
+        t.status === 'completed' ||
+        t.status === 'missed' ||
+        t.status === 'cancelled'
+      ).length;
+      setTotalCalled(calledTickets);
+    }
+    
+    const queueRes = await fetch(`${API_URL}/api/tickets/queue`);
+    const queueData = await queueRes.json();
+    
+    if (queueData.success && queueData.data) {
+      const tickets = (queueData.data.next_tickets || []).map((ticket, index) => ({
+        id: ticket.id || `ticket-${index}`,
+        number: ticket.number,
+        service: ticket.service,
+        serviceName: getServiceFullName(ticket.service),
+        is_vip: ticket.is_vip || false,
+        ticket_type: ticket.ticket_type || 'virtual',
+        created_at: ticket.waiting_since || new Date().toISOString(),
+        status: 'waiting',
+        wait_time: ticket.wait_time || Math.floor(Math.random() * 20) + 5,
+        customer_name: ticket.customer_name || 'Customer'
+      }));
+      setQueueList(tickets);
+    }
+  } catch (error) {
+    console.error('Error loading queue:', error);
+  }
+}, [API_URL]);
 
   const loadEmployeeCounter = useCallback(async () => {
     if (!employee) return;
@@ -453,19 +468,16 @@ const EmployeeDashboard = () => {
       <div className="staff-main" style={{ marginLeft: '280px', flex: 1, padding: '32px 40px' }}>
         {/* Header */}
         <div className="staff-header">
-          <div>
-            <h1>Staff Console</h1>
-            <p>Welcome, {employee.first_name} {employee.last_name}</p>
-          </div>
-          <div className="header-stats">
-            <div className={`connection-status ${connected ? 'connected' : 'disconnected'}`}>
-              {connected ? '● LIVE' : '○ OFFLINE'}
-            </div>
-            <div className="session-time">
-              CURRENT SESSION • Started {formatSessionTime()} ago
-            </div>
-          </div>
-        </div>
+  <div>
+    <h1>Staff Console</h1>
+    <p>Welcome, {employee.first_name} {employee.last_name}</p>
+  </div>
+  <div className="header-stats">
+    <div className="session-time">
+      CURRENT SESSION • Started {formatSessionTime()} ago
+    </div>
+  </div>
+</div>
 
         {error && <div className="error-message">{error}<button onClick={() => setError('')}>✕</button></div>}
 
@@ -552,37 +564,21 @@ const EmployeeDashboard = () => {
 
           {/* Right Column - Performance Stats */}
           <div className="staff-right-col">
-            <div className="performance-card">
-              <div className="perf-stat">
-                <div className="perf-label">TODAY'S AVG. SERVICE</div>
-                <div className="perf-value">{avgServiceTime}</div>
-              </div>
-              <div className="perf-stat">
-                <div className="perf-label">CUSTOMERS SERVED</div>
-                <div className="perf-value">{totalServed}</div>
-              </div>
-              <div className="perf-stat">
-                <div className="perf-label">SATISFACTION SCORE</div>
-                <div className="perf-value">{satisfactionScore} ★</div>
-              </div>
-              <div className="perf-stat">
-                <div className="perf-label">PEAK WAIT TIME</div>
-                <div className="perf-value">{peakWaitTime}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer Stats */}
-        <div className="stats-footer">
-          <div className="stat-item">
-            <span className="stat-label">Total Served Tokens</span>
-            <span className="stat-value">{totalServed}</span>
-          </div>
-          <div className="stat-item">
-            <span className="stat-label">Performance Status</span>
-            <span className={`stat-value performance-${performanceStatus.toLowerCase()}`}>{performanceStatus}</span>
-          </div>
+  <div className="performance-card" style={{ background: 'linear-gradient(135deg, #1B3A5C 0%, #2d2d3a 100%)' }}>
+    <div className="perf-stat">
+      <div className="perf-label">TICKETS CALLED TODAY</div>
+      <div className="perf-value">{totalCalled}</div>
+    </div>
+    <div className="perf-stat">
+      <div className="perf-label">WAITING IN QUEUE</div>
+      <div className="perf-value">{queueCount}</div>
+    </div>
+    <div className="perf-stat">
+      <div className="perf-label">CURRENT SESSION</div>
+      <div className="perf-value">{formatSessionTime()}</div>
+    </div>
+  </div>
+</div>
         </div>
       </div>
     </div>

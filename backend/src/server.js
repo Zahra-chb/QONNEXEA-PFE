@@ -12,6 +12,9 @@ const responseTime = require('response-time');
 const http = require('http');
 const { Server } = require('socket.io');
 require('dotenv').config();
+
+const cron = require('node-cron');
+
 // Add this at the top of your server.js
 console.log('Server time:', new Date().toString());
 console.log('Server timezone offset:', new Date().getTimezoneOffset());
@@ -260,39 +263,38 @@ app.use(mongoSanitize());
 app.use(hpp());
 
 // 5. CORS configuré
-// CORS configuration - FIXED
-
-const corsOptions = {
-  origin: function(origin, callback) {
-    if (!origin) return callback(null, true);
-    
-    const allowedOrigins = [
-      'http://localhost:3000',
-      'http://127.0.0.1:3000',
-      'http://10.70.106.243:3000',
-      'http://10.70.106.243:5000',
-      'http://10.221.59.243:3000',
-      'http://10.221.59.243:5000',
-      'http://10.70.106.88:3000'
-    ];
-    
-    if (allowedOrigins.indexOf(origin) !== -1 || !origin) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
+app.use(cors({
+  origin: '*',
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],  // ← FIXED: PUT in quotes
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin'],
-  exposedHeaders: ['Content-Length', 'X-Requested-With']
-};
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept']
+}));
 
-app.use(cors(corsOptions));
-app.options('*', cors(corsOptions));
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.header('Access-Control-Allow-Credentials', 'true');
+  
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(200);
+  }
+  next();
+});
 
-// Handle preflight requests explicitly
-app.options('*', cors(corsOptions));
+// Middleware supplémentaire pour s'assurer que CORS est bien appliqué
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.header('Access-Control-Allow-Credentials', 'true');
+  
+  // Répondre immédiatement aux requêtes OPTIONS (pré-vol)
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(200);
+  }
+  next();
+});
 
 
 // 6. Rate limiting
@@ -610,7 +612,6 @@ app.get('/api/counters', async (req, res) => {
 
 // Create normal ticket (physical or virtual)
 // ==================== TICKET GENERATION ====================
-
 app.post('/api/tickets/generate', async (req, res) => {
   try {
     const { serviceCode, customerName, ticketType } = req.body;
@@ -624,7 +625,7 @@ app.post('/api/tickets/generate', async (req, res) => {
       return res.status(400).json({ success: false, error: `Service ${serviceCode} not available` });
     }
 
-    // ✅ GLOBAL SEQUENCE - Tous les tickets partagent le même compteur
+    // ✅ SÉQUENCE GLOBALE - Tous les services confondus
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
@@ -641,23 +642,19 @@ app.post('/api/tickets/generate', async (req, res) => {
     const nextSequenceNumber = totalTicketsToday + 1;
     
     // Générer le numéro avec le PREFIXE du service mais le NUMERO GLOBAL
-    const ticketNumber = `${serviceCode}${nextSequenceNumber.toString().padStart(3, '0')}`;
+    let ticketNumber = `${serviceCode}${nextSequenceNumber.toString().padStart(3, '0')}`;
     
-    console.log(`📊 Generated: ${ticketNumber}`);
-    console.log(`   Global sequence #${nextSequenceNumber} for service ${serviceCode}`);
-
-    // Vérification sécurité (éviter collision)
+    // Vérifier sécurité (au cas où collision)
     let existingTicket = await Ticket.findOne({ where: { ticket_number: ticketNumber } });
-    if (existingTicket) {
-      // Si collision (très rare), on incrémente
-      const newSeq = nextSequenceNumber + 1;
-      const newTicketNumber = `${serviceCode}${newSeq.toString().padStart(3, '0')}`;
-      console.log(`⚠️ Collision, using ${newTicketNumber} instead`);
-      // ... utiliser newTicketNumber
+    let finalSequence = nextSequenceNumber;
+    while (existingTicket) {
+      finalSequence++;
+      ticketNumber = `${serviceCode}${finalSequence.toString().padStart(3, '0')}`;
+      existingTicket = await Ticket.findOne({ where: { ticket_number: ticketNumber } });
     }
 
-    const totalWaitingCount = await Ticket.count({ where: { status: 'waiting' } });
-    const estimatedWait = (totalWaitingCount + 1) * 10;
+    const waitingCount = await Ticket.count({ where: { status: 'waiting' } });
+    const estimatedWait = Math.max(5, (waitingCount + 1) * 5);
 
     const ticket = await Ticket.create({
       ticket_number: ticketNumber,
@@ -668,22 +665,17 @@ app.post('/api/tickets/generate', async (req, res) => {
       is_vip: false,
       is_appointment: false,
       estimated_wait_time: estimatedWait,
-      createdAt: new Date(),
-      updatedAt: new Date(),
       ticket_type: ticketType === 'physical' ? 'physical' : 'virtual'
     });
     
-    console.log(`✅ Ticket ${ticketNumber} created - Global #${nextSequenceNumber}`);
- 
-        // Broadcast WebSocket event
+    console.log(`✅ Ticket ${ticketNumber} created - Global sequence #${finalSequence}`);
+
     if (global.io) {
       global.io.emit('ticket_created', {
         ticket_number: ticket.ticket_number,
         service: service.name,
         timestamp: new Date()
       });
-      global.io.emit('stats_update', { type: 'ticket', action: 'create' });
-      console.log(`📢 WebSocket: ticket_created ${ticket.ticket_number}`);
     }
 
     res.status(201).json({
@@ -695,7 +687,7 @@ app.post('/api/tickets/generate', async (req, res) => {
         estimated_wait: estimatedWait,
         created_at: ticket.createdAt,
         type: ticket.ticket_type,
-        global_sequence: nextSequenceNumber
+        global_sequence: finalSequence
       }
     });
 
@@ -2923,6 +2915,67 @@ app.post('/api/create-vip', async (req, res) => {
     console.error('Error creating VIP:', error);
     res.status(500).json({ success: false, error: error.message });
   }
+});
+
+// ==================== RESET QUOTIDIEN À MINUIT ====================
+const resetDailyTickets = async () => {
+  try {
+    console.log('🕛 MIDNIGHT RESET - Cancelling all waiting tickets...');
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    
+    // 1. Annuler tous les tickets en attente (waiting, called, serving)
+    const ticketsToCancel = await Ticket.findAll({
+      where: {
+        status: { [Op.in]: ['waiting', 'called', 'serving'] }
+      }
+    });
+    
+    let cancelledCount = 0;
+    for (const ticket of ticketsToCancel) {
+      await ticket.update({
+        status: 'cancelled',
+        cancellation_reason: 'Daily reset - midnight cleanup',
+        completed_at: new Date()
+      });
+      cancelledCount++;
+    }
+    
+    console.log(`✅ ${cancelledCount} tickets cancelled during midnight reset`);
+    
+    // 2. Optionnel : Supprimer les tickets annulés de la veille (pour libérer les numéros)
+    const oldDate = new Date();
+    oldDate.setDate(oldDate.getDate() - 7); // Garder 7 jours d'historique
+    
+    const deletedCount = await Ticket.destroy({
+      where: {
+        status: 'cancelled',
+        createdAt: { [Op.lt]: oldDate }
+      }
+    });
+    
+    console.log(`🗑️ ${deletedCount} old cancelled tickets deleted from database`);
+    
+    // 3. Réinitialiser les compteurs (optionnel - selon ta logique)
+    // Pas besoin car ta séquence GLOBALE recommence à 0 le lendemain
+    
+  } catch (error) {
+    console.error('❌ Error during midnight reset:', error);
+  }
+};
+
+cron.schedule('0 0 * * *', () => {
+  console.log('🕛 Running scheduled midnight reset...');
+  resetDailyTickets();
+});
+
+// Optionnel : Aussi un reset à 23:59 pour les tickets non complétés
+cron.schedule('59 23 * * *', () => {
+  console.log('⚠️ Pre-midnight cleanup - marking remaining tickets as missed...');
+  resetDailyTickets();
 });
 
 // ==================== EMPLOYEE ROUTES ====================
