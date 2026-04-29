@@ -11,6 +11,7 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const responseTime = require('response-time');
 const http = require('http');
 const { Server } = require('socket.io');
+const QueueNotificationService = require('./services/queueNotificationService');
 require('dotenv').config();
 
 const cron = require('node-cron');
@@ -1674,12 +1675,17 @@ app.post('/api/tickets/:id/complete', async (req, res) => {
     }
     
     // Broadcast update to all tickets in queue (their positions changed)
-    const waitingTickets = await Ticket.findAll({
-      where: {
-        service_id: ticket.service_id,
-        status: 'waiting'
-      }
-    });
+  // Broadcast update to all tickets in queue (their positions changed)
+const waitingTickets = await Ticket.findAll({
+  where: {
+    service_id: ticket.service_id,
+    status: 'waiting'
+  }
+});
+
+for (const waitingTicket of waitingTickets) {
+  await broadcastTicketUpdate(waitingTicket.ticket_number);  // ✅ THIS IS GOOD!
+}
     
     for (const waitingTicket of waitingTickets) {
       await broadcastTicketUpdate(waitingTicket.ticket_number);
@@ -2613,6 +2619,7 @@ console.log('✅ Database sync skipped (tables already exist)');      console.lo
     console.log('🧹 Ticket cleanup service started - cancels tickets older than 24 hours');
 
     startMissedTicketMonitor();
+    
     // ✅ ADD THIS RIGHT HERE (after startMissedTicketMonitor())
     const cron = require('node-cron');
     

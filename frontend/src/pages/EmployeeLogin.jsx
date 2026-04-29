@@ -96,10 +96,6 @@ const EmployeeLogin = ({ onLogin }) => {
           </button>
         </form>
 
-        <div className="login-footer">
-          <p>Employee Access Only:</p>
-          <p>employee@bank.com / employee123</p>
-        </div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import Navbar from "../common/Navbar";
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { io } from 'socket.io-client';
 import ticketService from '../services/ticketService';
 import './QueuePage.css';
 
@@ -97,7 +98,6 @@ const QueuePage = () => {
     }
   }, [storedTicket, serviceCode, serviceName, ticketNumber, ticketId]);
   
-    // NEW: Refresh data when navigating to this page
   useEffect(() => {
     const refreshData = async () => {
       if (ticketNumber && ticketNumber !== 'Waiting...' && ticketNumber !== 'Unknown') {
@@ -155,7 +155,6 @@ const QueuePage = () => {
   };
   localStorage.setItem('completedTicketData', JSON.stringify(completedTicket));
   
-  // ✅ AJOUTE CETTE LIGNE ICI
   localStorage.setItem('completedTicket', JSON.stringify(completedTicket));
   
   setTimeout(() => {
@@ -211,7 +210,86 @@ const QueuePage = () => {
       if (interval) clearInterval(interval);
     };
   }, [ticketNumber, location.key]);
+
+  // ========== WEBSOCKET FOR REAL-TIME NOTIFICATIONS ==========
+  useEffect(() => {
+    if (!ticketNumber || ticketNumber === 'Waiting...' || ticketNumber === 'Unknown') {
+      return;
+    }
+
+    console.log('🔌 Connecting WebSocket for ticket:', ticketNumber);
     
+    const socket = io('http://10.70.106.243:5000', {
+      transports: ['websocket', 'polling']
+    });
+
+    socket.on('connect', () => {
+      console.log('✅ WebSocket connected for ticket:', ticketNumber);
+      socket.emit('track-ticket', ticketNumber);
+    });
+
+    socket.on('disconnect', () => {
+      console.log('🔴 WebSocket disconnected');
+    });
+
+    // Receive notifications (8, 6, 4, 2 people ahead)
+    socket.on('new_notification', (notification) => {
+      console.log('📢 NOTIFICATION RECEIVED:', notification);
+      
+      // Show alert popup
+      alert(`${notification.title}\n\n${notification.message}`);
+      
+      // Add to notifications list
+      setNotifications(prev => [{
+        id: notification.id,
+        message: notification.message,
+        title: notification.title,
+        time: new Date().toLocaleTimeString(),
+        isRead: false
+      }, ...prev]);
+    });
+
+    // Receive "YOUR TURN" notification
+    socket.on('ticket_called', (data) => {
+      console.log('🎫 YOUR TURN! Ticket called:', data);
+      
+      if (data.ticket_number === ticketNumber) {
+        alert(`🎫 YOUR TURN!\n\nTicket ${data.ticket_number} called to Counter ${data.counter_id || data.counter}\nPlease proceed now!`);
+        
+        setQueueData(prev => ({
+          ...prev,
+          status: 'called',
+          counter: data.counter_id || data.counter
+        }));
+      }
+    });
+
+    // Receive position updates
+    socket.on('ticket-update', (data) => {
+      console.log('📍 Position update:', data);
+      
+      if (data.ticket_number === ticketNumber) {
+        const newAhead = data.people_ahead;
+        const newPosition = data.position;
+        const newWaitTime = calculateWaitTime(newPosition, serviceCode);
+        
+        setLivePosition(newPosition);
+        setQueueData(prev => ({
+          ...prev,
+          position: newPosition,
+          ahead: newAhead,
+          waitTime: newWaitTime
+        }));
+      }
+    });
+
+    return () => {
+      console.log('🔌 Disconnecting WebSocket for ticket:', ticketNumber);
+      socket.emit('untrack-ticket', ticketNumber);
+      socket.disconnect();
+    };
+  }, [ticketNumber, serviceCode]);
+  
   const handleSatisfaction = () => {
     const savedTicket = localStorage.getItem('currentTicket');
     let currentTicketId = queueData.ticketId;
