@@ -1,5 +1,4 @@
 // models/Notification.js
-// models/Notification.js
 const database = require('../config/database');
 const sequelize = database.sequelize;
 const { DataTypes } = require('sequelize');
@@ -26,6 +25,7 @@ const Notification = sequelize.define('Notification', {
       'reminder',
       'vip_priority',
       'counter_change',
+      'queue_update',  // ✅ ADD THIS
       'general',
       'info',
       'warning',
@@ -33,6 +33,10 @@ const Notification = sequelize.define('Notification', {
       'test'
     ),
     defaultValue: 'upcoming_turn'
+  },
+  title: {  // ✅ ADD THIS
+    type: DataTypes.STRING,
+    allowNull: true
   },
   message: {
     type: DataTypes.TEXT,
@@ -49,6 +53,10 @@ const Notification = sequelize.define('Notification', {
   status: {
     type: DataTypes.ENUM('pending', 'sent', 'failed', 'read'),
     defaultValue: 'pending'
+  },
+  is_read: {  // ✅ ADD THIS
+    type: DataTypes.BOOLEAN,
+    defaultValue: false
   },
   scheduledAt: {
     type: DataTypes.DATE,

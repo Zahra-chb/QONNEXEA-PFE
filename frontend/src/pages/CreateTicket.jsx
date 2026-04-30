@@ -6,7 +6,7 @@ import agbLogo from '../assets/agb-logo.png';
 import ticketOnlineImage from '../assets/ticketonline.png';
 import './CreateTicket.css';
 
-const API_URL = 'http://10.30.97.243:5000';
+import { API_URL } from '../config';
 
 const CreateTicket = () => {
   const navigate = useNavigate();

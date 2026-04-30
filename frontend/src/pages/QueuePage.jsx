@@ -2,7 +2,9 @@ import Navbar from "../common/Navbar";
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { io } from 'socket.io-client';
+import { SOCKET_URL } from '../config';
 import ticketService from '../services/ticketService';
+import notificationSocketService from '../services/notificationSocketService';
 import './QueuePage.css';
 
 const getServiceFullName = (code) => {
@@ -72,6 +74,18 @@ const QueuePage = () => {
   const ticketNumber = storedTicket?.number || storedTicket?.ticket_number;
   const ticketId = storedTicket?.id;
   
+  // ✅ Function to show browser notification
+  const showBrowserNotification = (title, message) => {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, {
+        body: message,
+        icon: '/favicon.ico',
+        vibrate: [200, 100, 200]
+      });
+      console.log('🔔 Browser notification shown:', title);
+    }
+  };
+  
   useEffect(() => {
     if (!hasTicket) {
       const timer = setTimeout(() => {
@@ -140,32 +154,31 @@ const QueuePage = () => {
           if (ticketResponse.success && ticketResponse.ticket) {
             const ticket = ticketResponse.ticket;
             
-          if (ticket.status === 'completed') {
-  setShowSatisfactionPrompt(true);
-  localStorage.setItem('completedTicketId', ticket.id);
-  localStorage.setItem('completedTicketNumber', ticket.ticket_number);
-  localStorage.setItem('completedTicketService', ticket.service);
-  
-  const completedTicket = {
-    id: ticket.id,
-    number: ticket.ticket_number,
-    service: ticket.service,
-    position: 0,
-    status: 'completed'
-  };
-  localStorage.setItem('completedTicketData', JSON.stringify(completedTicket));
-  
-  localStorage.setItem('completedTicket', JSON.stringify(completedTicket));
-  
-  setTimeout(() => {
-    navigate('/satisfaction', { 
-      state: { 
-        ticket: completedTicket
-      }
-    });
-  }, 3000);
-  return;
-}
+            if (ticket.status === 'completed') {
+              setShowSatisfactionPrompt(true);
+              localStorage.setItem('completedTicketId', ticket.id);
+              localStorage.setItem('completedTicketNumber', ticket.ticket_number);
+              localStorage.setItem('completedTicketService', ticket.service);
+              
+              const completedTicket = {
+                id: ticket.id,
+                number: ticket.ticket_number,
+                service: ticket.service,
+                position: 0,
+                status: 'completed'
+              };
+              localStorage.setItem('completedTicketData', JSON.stringify(completedTicket));
+              localStorage.setItem('completedTicket', JSON.stringify(completedTicket));
+              
+              setTimeout(() => {
+                navigate('/satisfaction', { 
+                  state: { 
+                    ticket: completedTicket
+                  }
+                });
+              }, 3000);
+              return;
+            }
             
             if (ticket.counter && (ticket.status === 'called' || ticket.status === 'serving')) {
               setQueueData(prev => ({ ...prev, counter: ticket.counter, status: ticket.status }));
@@ -211,85 +224,116 @@ const QueuePage = () => {
     };
   }, [ticketNumber, location.key]);
 
-  // ========== WEBSOCKET FOR REAL-TIME NOTIFICATIONS ==========
+  // ✅ REQUEST BROWSER NOTIFICATION PERMISSION
   useEffect(() => {
-    if (!ticketNumber || ticketNumber === 'Waiting...' || ticketNumber === 'Unknown') {
-      return;
+    if ('Notification' in window) {
+      if (Notification.permission === 'default') {
+        Notification.requestPermission();
+        console.log('🔔 Notification permission requested');
+      } else if (Notification.permission === 'granted') {
+        console.log('✅ Notification permission already granted');
+      } else {
+        console.log('❌ Notification permission denied');
+      }
     }
+  }, []);
 
-    console.log('🔌 Connecting WebSocket for ticket:', ticketNumber);
-    
-    const socket = io('http://10.70.106.243:5000', {
-      transports: ['websocket', 'polling']
-    });
+// ========== WEBSOCKET FOR REAL-TIME NOTIFICATIONS USING NOTIFICATION SERVICE ==========
+useEffect(() => {
+  if (!ticketNumber || ticketNumber === 'Waiting...' || ticketNumber === 'Unknown') {
+    console.log('⚠️ No ticket number, skipping WebSocket');
+    return;
+  }
 
-    socket.on('connect', () => {
-      console.log('✅ WebSocket connected for ticket:', ticketNumber);
-      socket.emit('track-ticket', ticketNumber);
-    });
+  // Request notification permission
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
 
-    socket.on('disconnect', () => {
-      console.log('🔴 WebSocket disconnected');
-    });
-
-    // Receive notifications (8, 6, 4, 2 people ahead)
-    socket.on('new_notification', (notification) => {
-      console.log('📢 NOTIFICATION RECEIVED:', notification);
-      
-      // Show alert popup
-      alert(`${notification.title}\n\n${notification.message}`);
-      
-      // Add to notifications list
-      setNotifications(prev => [{
-        id: notification.id,
-        message: notification.message,
-        title: notification.title,
-        time: new Date().toLocaleTimeString(),
-        isRead: false
-      }, ...prev]);
-    });
-
-    // Receive "YOUR TURN" notification
-    socket.on('ticket_called', (data) => {
-      console.log('🎫 YOUR TURN! Ticket called:', data);
-      
-      if (data.ticket_number === ticketNumber) {
-        alert(`🎫 YOUR TURN!\n\nTicket ${data.ticket_number} called to Counter ${data.counter_id || data.counter}\nPlease proceed now!`);
-        
-        setQueueData(prev => ({
-          ...prev,
-          status: 'called',
-          counter: data.counter_id || data.counter
-        }));
-      }
-    });
-
-    // Receive position updates
-    socket.on('ticket-update', (data) => {
-      console.log('📍 Position update:', data);
-      
-      if (data.ticket_number === ticketNumber) {
-        const newAhead = data.people_ahead;
-        const newPosition = data.position;
-        const newWaitTime = calculateWaitTime(newPosition, serviceCode);
-        
-        setLivePosition(newPosition);
-        setQueueData(prev => ({
-          ...prev,
-          position: newPosition,
-          ahead: newAhead,
-          waitTime: newWaitTime
-        }));
-      }
-    });
-
-    return () => {
-      console.log('🔌 Disconnecting WebSocket for ticket:', ticketNumber);
-      socket.emit('untrack-ticket', ticketNumber);
-      socket.disconnect();
-    };
-  }, [ticketNumber, serviceCode]);
+  // Connect using the notification service
+  const connected = notificationSocketService.connect(ticketNumber);
   
+  if (!connected) {
+    console.error('❌ Failed to connect notification service');
+    return;
+  }
+
+  // Handle position updates
+  notificationSocketService.onPositionUpdate((data) => {
+    console.log('📍 Position update from service:', data);
+    setLivePosition(data.position);
+    setQueueData(prev => ({
+      ...prev,
+      position: data.position,
+      ahead: data.peopleAhead,
+      waitTime: data.waitTime,
+      status: data.status || prev.status,
+      counter: data.counter || prev.counter
+    }));
+  });
+
+  // Handle new notifications (7, 5, 2 people ahead)
+  notificationSocketService.onNewNotification((notification) => {
+    console.log('📢 New notification from service:', notification);
+    
+    // Show browser notification
+    if (notification.title && notification.message) {
+      if (Notification.permission === 'granted') {
+        new Notification(notification.title, {
+          body: notification.message,
+          icon: '/favicon.ico',
+          vibrate: [200, 100, 200]
+        });
+      }
+      // Show alert for testing (remove later)
+      alert(`${notification.title}\n\n${notification.message}`);
+    }
+    
+    // Add to notifications list
+    setNotifications(prev => [{
+      id: notification.id,
+      title: notification.title,
+      message: notification.message,
+      time: new Date().toLocaleTimeString(),
+      isRead: false
+    }, ...prev]);
+  });
+
+  // Handle ticket called
+  notificationSocketService.onTicketCalled((data) => {
+    console.log('🎫 Ticket called from service:', data);
+    
+    setQueueData(prev => ({
+      ...prev,
+      status: 'called',
+      counter: data.counter
+    }));
+    
+    // Show browser notification
+    if (Notification.permission === 'granted') {
+      new Notification('🎯 YOUR TURN NOW!', {
+        body: `Ticket ${data.ticketNumber} called to Counter ${data.counter}`,
+        icon: '/favicon.ico',
+        vibrate: [200, 100, 200]
+      });
+    }
+    
+    // Add to notifications list
+    setNotifications(prev => [{
+      id: Date.now(),
+      title: '🎯 YOUR TURN NOW!',
+      message: `Ticket ${data.ticketNumber} called to Counter ${data.counter}`,
+      time: new Date().toLocaleTimeString(),
+      isRead: false
+    }, ...prev]);
+  });
+
+  // Cleanup on unmount
+  return () => {
+    notificationSocketService.disconnect();
+  };
+}, [ticketNumber]);
+
   const handleSatisfaction = () => {
     const savedTicket = localStorage.getItem('currentTicket');
     let currentTicketId = queueData.ticketId;

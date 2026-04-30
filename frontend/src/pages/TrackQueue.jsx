@@ -187,13 +187,6 @@ const TrackQueue = () => {
             </div>
           )}
 
-          <button 
-            className="track-back-btn"
-            onClick={() => handleTrackWithId(ticketNumber)}
-            style={{ marginTop: '20px', width: '100%' }}
-          >
-            🔄 Refresh Position
-          </button>
         </div>
       )}
     </div>

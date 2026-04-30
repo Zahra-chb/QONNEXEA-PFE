@@ -2,6 +2,7 @@
 
 const getBackendUrl = () => {
   const hostname = window.location.hostname;
+  // Your IP is 10.98.148.243
   if (hostname === 'localhost' || hostname === '127.0.0.1') {
     return 'http://localhost:5000';
   }

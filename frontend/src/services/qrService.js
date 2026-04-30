@@ -10,7 +10,7 @@ class QRService {
 
   getCurrentHost() {
     // ✅ Force l'IP du réseau
-    return '10.70.106.243';
+    return '10.98.148.243';
   }
 
   generateToken() {
@@ -57,7 +57,7 @@ class QRService {
 
 getCurrentQRUrl() {
   const token = this.getCurrentToken();
-  return `http://10.30.97.243:3000/qonnexea?token=${token}`;
+  return `http://10.98.148.243:3000/qonnexea?token=${token}`;
 }
   
   validateToken(token) {

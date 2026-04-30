@@ -11,7 +11,7 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const responseTime = require('response-time');
 const http = require('http');
 const { Server } = require('socket.io');
-const QueueNotificationService = require('./services/queueNotificationService');
+//const QueueNotificationService = require('./services/queueNotificationService');
 require('dotenv').config();
 
 const cron = require('node-cron');
@@ -54,8 +54,8 @@ const io = new Server(server, {
       'http://localhost:3000',
       'http://127.0.0.1:3000',
       /////////////////
-      'http://10.70.106.243:3000',   // ← YOUR NEW IP
-      'http://10.70.106.243:5000'    // ← YOUR NEW IP
+      'http://10.98.148.243:3000',   // ← UPDATE THIS
+      'http://10.98.148.243:5000'    // ← UPDATE THIS
     ],
     credentials: true
   }
@@ -64,6 +64,7 @@ const io = new Server(server, {
 // Make io accessible globally
 global.io = io;
 
+// Socket.io connection handling
 // Socket.io connection handling
 io.on('connection', (socket) => {
   console.log('🟢 Client connected:', socket.id);
@@ -85,6 +86,18 @@ io.on('connection', (socket) => {
     }
   }
   
+  // ✅ ADD THIS - Handle ticket tracking
+  socket.on('track-ticket', (ticketNumber) => {
+    console.log(`👀 Client tracking ticket: ${ticketNumber}`);
+    socket.join(`ticket-${ticketNumber}`);
+  });
+  
+  // ✅ ADD THIS - Handle untracking ticket
+  socket.on('untrack-ticket', (ticketNumber) => {
+    console.log(`👋 Client stopped tracking ticket: ${ticketNumber}`);
+    socket.leave(`ticket-${ticketNumber}`);
+  });
+  
   socket.on('track-appointments', (userId) => {
     console.log(`👀 Client tracking appointments for user: ${userId}`);
     socket.join(`appointment_${userId}`);
@@ -97,8 +110,9 @@ io.on('connection', (socket) => {
 // Function to broadcast ticket updates
 const broadcastTicketUpdate = async (ticketNumber) => {
   try {
-    const { Ticket, Service, Counter } = require('./models');
+    const { Ticket, Service, Counter, Notification } = require('./models');
     const { Op } = require('sequelize');
+    const { v4: uuidv4 } = require('uuid');
     
     // Get fresh ticket data
     const ticket = await Ticket.findOne({
@@ -111,13 +125,16 @@ const broadcastTicketUpdate = async (ticketNumber) => {
     
     if (!ticket) return;
     
-   // Calculate real-time position - GLOBALEMENT
-const position = await Ticket.count({
-  where: {
-    status: 'waiting',
-    createdAt: { [Op.lt]: ticket.createdAt }
-  }
-}) + 1;
+    // Calculate real-time position
+    const position = await Ticket.count({
+      where: {
+        status: 'waiting',
+        createdAt: { [Op.lt]: ticket.createdAt }
+      }
+    }) + 1;
+    
+    // Calculate people ahead
+    const peopleAhead = position - 1;
     
     // Calculate wait time based on actual queue
     const waitingTickets = await Ticket.findAll({
@@ -129,7 +146,7 @@ const position = await Ticket.count({
       order: [['createdAt', 'ASC']]
     });
     
-    // Get average service time from completed tickets (real data)
+    // Get average service time from completed tickets
     const completedTickets = await Ticket.findAll({
       where: {
         service_id: ticket.service_id,
@@ -140,14 +157,12 @@ const position = await Ticket.count({
       order: [['completed_at', 'DESC']]
     });
     
-    let avgServiceTime = 15; // default
+    let avgServiceTime = 15;
     if (completedTickets.length > 0) {
       const totalTime = completedTickets.reduce((sum, t) => sum + (t.actual_service_time || 0), 0);
       avgServiceTime = totalTime / completedTickets.length;
     }
     
-    // Calculate wait time: (people ahead + current being served) * avg time
-    const peopleAhead = waitingTickets.length;
     const waitTime = Math.ceil((peopleAhead + 1) * avgServiceTime);
     
     // Broadcast to everyone tracking this ticket
@@ -160,6 +175,70 @@ const position = await Ticket.count({
       counter: ticket.ticketCounter?.number,
       updated_at: new Date()
     });
+    
+    // ============== NOTIFICATION SYSTEM ==============
+    // Send notifications based on position (people ahead)
+    if (ticket.status === 'waiting') {
+      let notificationSent = false;
+      let title = '';
+      let message = '';
+      
+      // Check position thresholds
+      if (peopleAhead === 7) {
+        title = '🔔 Your turn is approaching';
+        message = `Your turn is approaching, there are still ${peopleAhead} people before you. Position: ${position}`;
+        notificationSent = true;
+      } 
+      else if (peopleAhead === 5) {
+        title = '⏰ Your turn is getting closer';
+        message = `Your turn is getting closer, please stay nearby. Only ${peopleAhead} people ahead! Position: ${position}`;
+        notificationSent = true;
+      }
+      else if (peopleAhead === 2) {
+        title = '⚠️ Your turn is very close';
+        message = `Your turn is very close, please be ready. Only ${peopleAhead} people ahead! Position: ${position}`;
+        notificationSent = true;
+      }
+      else if (peopleAhead === 0) {
+        title = '🎯 YOUR TURN NOW!';
+        message = `It's your turn now! Ticket ${ticket.ticket_number}. Please proceed to the counter.`;
+        notificationSent = true;
+      }
+      
+      if (notificationSent) {
+        try {
+          const notification = await Notification.create({
+            id: uuidv4(),
+            user_id: ticket.client_id,
+            ticket_id: ticket.id,
+            type: 'queue_update',
+            title: title,
+            message: message,
+            is_read: false,
+            createdAt: new Date(),
+            updatedAt: new Date()
+          });
+          
+          // Send to ticket room (for guests)
+          io.to(`ticket-${ticket.ticket_number}`).emit('new_notification', {
+            id: notification.id,
+            title: title,
+            message: message,
+            type: 'queue_update',
+            createdAt: new Date()
+          });
+          
+          // Also send to user room if client exists
+          if (ticket.client_id) {
+            io.to(`user_${ticket.client_id}`).emit('new_notification', notification);
+          }
+          
+          console.log(`📢 Notification sent to ticket ${ticket.ticket_number}: ${title} (${peopleAhead} people ahead)`);
+        } catch (err) {
+          console.error('Error sending notification:', err.message);
+        }
+      }
+    }
     
     console.log(`📢 Broadcast update for ${ticketNumber}: position ${position}, wait ${waitTime}min`);
     
@@ -1593,15 +1672,23 @@ app.post('/api/tickets/call-next', async (req, res) => {
     // Broadcast update
     await broadcastTicketUpdate(nextTicket.ticket_number);
         // Broadcast WebSocket event
-    if (global.io) {
-      global.io.emit('ticket_called', {
-        ticket_number: nextTicket.ticket_number,
-        counter: counterId,
-        timestamp: new Date()
-      });
-      global.io.emit('stats_update', { type: 'ticket', action: 'called' });
-      console.log(`📢 WebSocket: ticket_called ${nextTicket.ticket_number}`);
-    } 
+   // After calling a ticket, update ALL waiting tickets
+if (global.io) {
+  global.io.emit('ticket_called', {
+    ticket_number: nextTicket.ticket_number,
+    counter: counterId,
+    timestamp: new Date()
+  });
+  
+  // ✅ ADD THIS - Update all waiting tickets
+  const allWaitingTickets = await Ticket.findAll({
+    where: { status: 'waiting' }
+  });
+  
+  for (const waitingTicket of allWaitingTickets) {
+    await broadcastTicketUpdate(waitingTicket.ticket_number);
+  }
+}
 
     res.json({
       success: true,
@@ -1680,16 +1767,14 @@ const waitingTickets = await Ticket.findAll({
   where: {
     service_id: ticket.service_id,
     status: 'waiting'
+    // No createdAt filter - get ALL waiting tickets
   }
 });
 
 for (const waitingTicket of waitingTickets) {
-  await broadcastTicketUpdate(waitingTicket.ticket_number);  // ✅ THIS IS GOOD!
+  await broadcastTicketUpdate(waitingTicket.ticket_number);
 }
-    
-    for (const waitingTicket of waitingTickets) {
-      await broadcastTicketUpdate(waitingTicket.ticket_number);
-    }
+
         // Broadcast WebSocket event
     if (global.io) {
       global.io.emit('ticket_completed', {
@@ -2636,7 +2721,7 @@ console.log('✅ Database sync skipped (tables already exist)');      console.lo
       console.log('='.repeat(70));
       console.log(`✅ Local access: http://localhost:${PORT}`);
       //////////////////////////////////////////
-     console.log(`✅ Network access: http://10.70.106.243:${PORT}`);
+      console.log(`✅ Network access: http://10.98.148.243:${PORT}`);
       console.log(`✅ WebSocket server ready`);
       console.log(`✅ Health check: http://localhost:${PORT}/health`);
       console.log('\n📋 TICKET MANAGEMENT:');
