@@ -98,11 +98,6 @@ const VipLogin = ({ onLogin }) => {
             {loading ? 'LOGGING IN...' : 'LOGIN'}
           </button>
         </form>
-
-        <div className="login-footer">
-          <p>VIP Access Only:</p>
-          <p>vip1@agb.dz / 1234</p>
-        </div>
       </div>
     </div>
   );

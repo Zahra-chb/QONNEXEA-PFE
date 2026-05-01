@@ -245,22 +245,6 @@
   flex-wrap: wrap;
 }
 
-.connection-status {
-  padding: 6px 12px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.connection-status.connected {
-  background: #28a745;
-  color: white;
-}
-
-.connection-status.disconnected {
-  background: #dc3545;
-  color: white;
-}
 
 .session-time {
   background: #f5f7fa;

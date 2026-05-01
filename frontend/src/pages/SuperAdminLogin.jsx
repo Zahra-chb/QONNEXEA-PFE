@@ -105,10 +105,7 @@ const SuperAdminLogin = ({ onLogin }) => {
           </button>
         </form>
 
-        <div className="login-footer">
-          <p>Super Admin Access Only:</p>
-          <p>superadmin@bank.com / superadmin123</p>
-        </div>
+      
       </div>
     </div>
   );

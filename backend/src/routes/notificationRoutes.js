@@ -29,6 +29,26 @@ router.put('/:id/read', authMiddleware, async (req, res) => {
     res.status(500).json({ success: false, error: error.message });
   }
 });
+
+// Marquer tout comme lu
+router.put('/read-all', authMiddleware, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const [updatedCount] = await Notification.update(
+      { is_read: true },
+      { where: { user_id: userId, is_read: false } }
+    );
+    res.status(200).json({
+      success: true,
+      message: 'All notifications marked as read',
+      updatedCount: updatedCount
+    });
+  } catch (error) {
+    console.error('❌ Error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // Supprimer toutes les notifications
 router.delete('/clear-all', authMiddleware, async (req, res) => {
   try {
@@ -37,36 +57,6 @@ router.delete('/clear-all', authMiddleware, async (req, res) => {
     res.json({ success: true, message: `Deleted ${deleted} notifications` });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
-  }
-});
-// Marquer tout comme lu
-// Marquer tout comme lu
-router.put('/read-all', authMiddleware, async (req, res) => {
-  try {
-    const userId = req.user.id;
-    
-    console.log('📝 Mark all as read for user:', userId);
-    
-    const [updatedCount] = await Notification.update(
-      { is_read: true },
-      { where: { user_id: userId, is_read: false } }
-    );
-    
-    console.log(`✅ Updated ${updatedCount} notifications`);
-    
-    // ✅ RETOURNE UNE RÉPONSE JSON
-    res.status(200).json({
-      success: true,
-      message: 'All notifications marked as read',
-      updatedCount: updatedCount
-    });
-    
-  } catch (error) {
-    console.error('❌ Error:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
   }
 });
 

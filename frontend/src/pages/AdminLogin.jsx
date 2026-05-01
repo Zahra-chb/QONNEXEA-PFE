@@ -118,14 +118,15 @@ const AdminLogin = ({ onLogin }) => {
           </button>
         </form>
 
-        <div className="login-footer">
-          <p>Admin Access:</p>
-          <p>admin@bank.com / admin123</p>
-          <p>counteradmin@bank.com / counter123</p>
-        </div>
       </div>
     </div>
   );
 };
 
 export default AdminLogin;
+
+
+
+
+
+
