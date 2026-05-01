@@ -1,0 +1,29 @@
+# Git + editor
+.git
+.github
+.vscode
+
+# Dependency folders
+node_modules
+
+# Logs / caches
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.cache
+
+# Env / secrets
+.env
+.env.*
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Tests and dev-only files
+tests
+**/*.test.js
+**/*.spec.js
+coverage

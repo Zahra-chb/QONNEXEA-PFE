@@ -7,3 +7,7 @@
 - **Real-time**: WebSocket for live updates
 
 ## Structure
+
+## Docker Compose
+- Run: `docker compose up --build`
+- Stop: `docker compose down`

@@ -1,0 +1,35 @@
+# Git + editor
+.git
+.github
+.vscode
+
+# Dependency folders
+**/node_modules
+
+# Logs / caches
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.cache
+
+# Env / secrets (use docker compose env / env_file instead)
+.env
+.env.*
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Not needed for building the frontend image (root Dockerfile only uses ./frontend)
+backend
+chatbot
+database
+docker
+docs
+nginx-config
+scripts
+
+# Optional: exclude prebuilt frontend output (Dockerfile runs dev server)
+frontend/build
