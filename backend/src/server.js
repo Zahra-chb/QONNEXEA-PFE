@@ -11,6 +11,7 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const responseTime = require('response-time');
 const http = require('http');
 const { Server } = require('socket.io');
+
 //const QueueNotificationService = require('./services/queueNotificationService');
 require('dotenv').config();
 
@@ -54,8 +55,8 @@ const io = new Server(server, {
       'http://localhost:3000',
       'http://127.0.0.1:3000',
       /////////////////
-      'http://10.98.148.243:3000',   // ← UPDATE THIS
-      'http://10.98.148.243:5000'    // ← UPDATE THIS
+      'http://172.22.150.248:3000',   // ← UPDATE THIS
+      'http://172.22.150.248:5000'    // ← UPDATE THIS
     ],
     credentials: true
   }
@@ -63,10 +64,19 @@ const io = new Server(server, {
 
 // Make io accessible globally
 global.io = io;
-
+const sentQueueNotifications = new Set();
 // Socket.io connection handling
 // Socket.io connection handling
 io.on('connection', (socket) => {
+  socket.on('track-ticket', (ticketNumber) => {
+  console.log(`👀 Client tracking ticket: ${ticketNumber}`);
+  console.log(`📡 Socket ${socket.id} joining room ticket-${ticketNumber}`);
+  socket.join(`ticket-${ticketNumber}`);
+  
+  // Vérifier combien de sockets sont dans la room
+  const room = io.sockets.adapter.rooms.get(`ticket-${ticketNumber}`);
+  console.log(`📊 Room ticket-${ticketNumber} has ${room ? room.size : 0} clients`);
+});
   console.log('🟢 Client connected:', socket.id);
   
   // Get user ID from token
@@ -108,6 +118,7 @@ io.on('connection', (socket) => {
   });
 });
 // Function to broadcast ticket updates
+// Function to broadcast ticket updates
 const broadcastTicketUpdate = async (ticketNumber) => {
   try {
     const { Ticket, Service, Counter, Notification } = require('./models');
@@ -133,10 +144,9 @@ const broadcastTicketUpdate = async (ticketNumber) => {
       }
     }) + 1;
     
-    // Calculate people ahead
     const peopleAhead = position - 1;
     
-    // Calculate wait time based on actual queue
+    // Calculate wait time
     const waitingTickets = await Ticket.findAll({
       where: {
         service_id: ticket.service_id,
@@ -146,7 +156,6 @@ const broadcastTicketUpdate = async (ticketNumber) => {
       order: [['createdAt', 'ASC']]
     });
     
-    // Get average service time from completed tickets
     const completedTickets = await Ticket.findAll({
       where: {
         service_id: ticket.service_id,
@@ -165,7 +174,7 @@ const broadcastTicketUpdate = async (ticketNumber) => {
     
     const waitTime = Math.ceil((peopleAhead + 1) * avgServiceTime);
     
-    // Broadcast to everyone tracking this ticket
+    // Broadcast position update
     io.to(`ticket-${ticketNumber}`).emit('ticket-update', {
       ticket_number: ticket.ticket_number,
       position: position,
@@ -176,67 +185,56 @@ const broadcastTicketUpdate = async (ticketNumber) => {
       updated_at: new Date()
     });
     
-    // ============== NOTIFICATION SYSTEM ==============
-    // Send notifications based on position (people ahead)
-    if (ticket.status === 'waiting') {
-      let notificationSent = false;
+    // ============== NOTIFICATION SYSTEM DEBUG ==============
+    console.log('🔎 [NOTIF DEBUG] Start notification check', {
+      ticket_number: ticket.ticket_number,
+      ticket_id: ticket.id,
+      client_id: ticket.client_id,
+      status: ticket.status,
+      position,
+      peopleAhead,
+      socket_room: `ticket-${ticket.ticket_number}`
+    });
+
+    if (ticket.status !== 'waiting') {
+      console.log('⛔ [NOTIF DEBUG] Skip notification: ticket is not waiting', {
+        ticket_number: ticket.ticket_number,
+        status: ticket.status
+      });
+    } else {
+      let threshold = null;
       let title = '';
       let message = '';
-      
-      // Check position thresholds
-      if (peopleAhead === 7) {
-        title = '🔔 Your turn is approaching';
-        message = `Your turn is approaching, there are still ${peopleAhead} people before you. Position: ${position}`;
-        notificationSent = true;
-      } 
-      else if (peopleAhead === 5) {
-        title = '⏰ Your turn is getting closer';
-        message = `Your turn is getting closer, please stay nearby. Only ${peopleAhead} people ahead! Position: ${position}`;
-        notificationSent = true;
-      }
-      else if (peopleAhead === 2) {
+
+       if (peopleAhead === 3) {
+        threshold = 'queue_soon_3';
         title = '⚠️ Your turn is very close';
-        message = `Your turn is very close, please be ready. Only ${peopleAhead} people ahead! Position: ${position}`;
-        notificationSent = true;
+        message = `Only 3 people ahead of you! Please be ready. Position: ${position}`;
+      } else if (peopleAhead === 2) {
+        threshold = 'queue_soon_2';
+        title = '⚠️ Your turn is almost here';
+        message = `Only 2 people ahead of you! Please stay nearby. Position: ${position}`;
       }
-      else if (peopleAhead === 0) {
-        title = '🎯 YOUR TURN NOW!';
-        message = `It's your turn now! Ticket ${ticket.ticket_number}. Please proceed to the counter.`;
-        notificationSent = true;
-      }
-      
-      if (notificationSent) {
-        try {
-          const notification = await Notification.create({
-            id: uuidv4(),
-            user_id: ticket.client_id,
-            ticket_id: ticket.id,
-            type: 'queue_update',
-            title: title,
-            message: message,
-            is_read: false,
-            createdAt: new Date(),
-            updatedAt: new Date()
-          });
-          
-          // Send to ticket room (for guests)
-          io.to(`ticket-${ticket.ticket_number}`).emit('new_notification', {
-            id: notification.id,
-            title: title,
-            message: message,
-            type: 'queue_update',
-            createdAt: new Date()
-          });
-          
-          // Also send to user room if client exists
-          if (ticket.client_id) {
-            io.to(`user_${ticket.client_id}`).emit('new_notification', notification);
-          }
-          
-          console.log(`📢 Notification sent to ticket ${ticket.ticket_number}: ${title} (${peopleAhead} people ahead)`);
-        } catch (err) {
-          console.error('Error sending notification:', err.message);
-        }
+
+      const notifKey = `${ticket.ticket_number}_${threshold}`;
+
+      if (threshold && !sentQueueNotifications.has(notifKey)) {
+        sentQueueNotifications.add(notifKey);
+        
+        const payload = {
+          id: Date.now(),
+          title,
+          message,
+          type: 'queue_update',
+          ticket_number: ticket.ticket_number,
+          peopleAhead,
+          position,
+          threshold,
+          createdAt: new Date()
+        };
+
+        io.to(`ticket-${ticket.ticket_number}`).emit('new_notification', payload);
+        console.log(`📢 Notification envoyée: ${notifKey}`);
       }
     }
     
@@ -323,7 +321,7 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
       imgSrc: ["'self'", "data:", "https:", "http:"],
-      connectSrc: ["'self'", "ws:", "wss:", "http://10.158.95.243:3000", "http://localhost:3000"],
+      connectSrc: ["'self'", "ws:", "wss:", "http://172.22.150.248:3000", "http://localhost:3000"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
       objectSrc: ["'none'"],
       mediaSrc: ["'self'"],
@@ -711,28 +709,32 @@ app.post('/api/tickets/generate', async (req, res) => {
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    // Compter TOUS les tickets créés aujourd'hui (peu importe le service)
-    const totalTicketsToday = await Ticket.count({
+        const lastTicket = await Ticket.findOne({
       where: {
         createdAt: { [Op.between]: [today, tomorrow] }
-      }
+      },
+      order: [['createdAt', 'DESC']]
     });
+
+    let finalSequence = 1;
+    if (lastTicket && lastTicket.ticket_number) {
+      const match = lastTicket.ticket_number.match(/\d+$/);
+      if (match) {
+        finalSequence = parseInt(match[0]) + 1;
+      }
+    }
+
+    let ticketNumber = `${serviceCode}${finalSequence.toString().padStart(3, '0')}`;
     
-    // Le prochain numéro = total + 1
-    const nextSequenceNumber = totalTicketsToday + 1;
-    
-    // Générer le numéro avec le PREFIXE du service mais le NUMERO GLOBAL
-    let ticketNumber = `${serviceCode}${nextSequenceNumber.toString().padStart(3, '0')}`;
-    
-    // Vérifier sécurité (au cas où collision)
     let existingTicket = await Ticket.findOne({ where: { ticket_number: ticketNumber } });
-    let finalSequence = nextSequenceNumber;
     while (existingTicket) {
       finalSequence++;
       ticketNumber = `${serviceCode}${finalSequence.toString().padStart(3, '0')}`;
       existingTicket = await Ticket.findOne({ where: { ticket_number: ticketNumber } });
     }
 
+
+    
     const waitingCount = await Ticket.count({ where: { status: 'waiting' } });
     const estimatedWait = Math.max(5, (waitingCount + 1) * 5);
 
@@ -927,7 +929,8 @@ app.post('/api/tickets/vip-appointment', async (req, res) => {
     console.log('✅ Appointment created in appointments table:', newAppointment.id);
     
     // Broadcast new ticket
-    setTimeout(() => broadcastTicketUpdate(ticket.ticket_number), 500);
+    setTimeout(() =>
+       broadcastTicketUpdate(ticket.ticket_number), 500);
   
     // Broadcast to admins that a new VIP appointment was created
     if (global.io) {
@@ -1645,6 +1648,7 @@ app.post('/api/tickets/call-next', async (req, res) => {
         ['createdAt', 'ASC']
       ]
     });
+        // Récupérer le numéro du compteur
     
     if (!nextTicket) {
       return res.json({
@@ -1671,15 +1675,44 @@ app.post('/api/tickets/call-next', async (req, res) => {
     
     // Broadcast update
     await broadcastTicketUpdate(nextTicket.ticket_number);
+
+    // Force la mise à jour de TOUS les tickets
+const allWaiting = await Ticket.findAll({ where: { status: 'waiting' } });
+for (const t of allWaiting) {
+  await broadcastTicketUpdate(t.ticket_number);
+}
         // Broadcast WebSocket event
    // After calling a ticket, update ALL waiting tickets
-if (global.io) {
-  global.io.emit('ticket_called', {
-    ticket_number: nextTicket.ticket_number,
-    counter: counterId,
-    timestamp: new Date()
-  });
-  
+   const counterData = await Counter.findByPk(counterId);
+    const counterNumber = counterData ? counterData.number : counterId;
+    
+
+    console.log('🔍 BACKEND - counterNumber:', counterNumber, 'counterId:', counterId);
+    global.io.emit('ticket_called', {
+  ticket_number: nextTicket.ticket_number,
+  counter: counterNumber,
+  counter_id: counterId,
+  timestamp: new Date()
+});
+      // Notification "C'est votre tour" via new_notification
+    const threshold = 'ahead_0';
+    if (!wasQueueNotificationSent(nextTicket.ticket_number, threshold)) {
+      markQueueNotificationAsSent(nextTicket.ticket_number, threshold);
+      
+      io.to(`ticket-${nextTicket.ticket_number}`).emit('new_notification', {
+        id: `${nextTicket.ticket_number}-${threshold}`,
+        ticket_number: nextTicket.ticket_number,
+        threshold,
+        title: "🎯 YOUR TURN NOW!",
+        message: `Ticket ${nextTicket.ticket_number} called to Counter ${counterNumber}. Please proceed now!`,
+        type: 'turn_called',
+        peopleAhead: 0,
+        position: 0,
+        counter: counterNumber,
+        createdAt: new Date()
+      });
+      console.log(`📢 Notification sent: ${nextTicket.ticket_number} ahead_0 (Counter ${counterNumber})`);
+    }
   // ✅ ADD THIS - Update all waiting tickets
   const allWaitingTickets = await Ticket.findAll({
     where: { status: 'waiting' }
@@ -1688,12 +1721,11 @@ if (global.io) {
   for (const waitingTicket of allWaitingTickets) {
     await broadcastTicketUpdate(waitingTicket.ticket_number);
   }
-}
+
 
     res.json({
       success: true,
-      message: `Ticket ${nextTicket.ticket_number} called to counter`,
-      ticket: {
+message: `Ticket ${nextTicket.ticket_number} called to Counter ${counterNumber}. Please proceed now!`,      ticket: {
         id: nextTicket.id,
         number: nextTicket.ticket_number,
         service: nextTicket.ticketService?.name,
@@ -2015,6 +2047,7 @@ app.get('/api/employee/ticket/current', async (req, res) => {
     }
     
     const counter = await Counter.findByPk(counterId);
+const counterNumber = counter ? counter.number : counterId;
     if (!counter) {
       return res.status(404).json({ success: false, error: 'Counter not found' });
     }
@@ -2679,6 +2712,19 @@ app.use((err, req, res, next) => {
   });
 });
 
+
+
+
+
+
+// ==================== PERIODIC TICKET UPDATE ====================
+setInterval(async () => {
+  const waitingTickets = await Ticket.findAll({ where: { status: 'waiting' } });
+  console.log(`🔄 Mise à jour périodique de ${waitingTickets.length} tickets en attente`);
+  for (const ticket of waitingTickets) {
+    await broadcastTicketUpdate(ticket.ticket_number);
+  }
+}, 15000);
 // ==================== START SERVER ====================
 
 async function startServer() {
@@ -2721,7 +2767,7 @@ console.log('✅ Database sync skipped (tables already exist)');      console.lo
       console.log('='.repeat(70));
       console.log(`✅ Local access: http://localhost:${PORT}`);
       //////////////////////////////////////////
-      console.log(`✅ Network access: http://10.98.148.243:${PORT}`);
+      console.log(`✅ Network access: http://172.22.150.248:${PORT}`);
       console.log(`✅ WebSocket server ready`);
       console.log(`✅ Health check: http://localhost:${PORT}/health`);
       console.log('\n📋 TICKET MANAGEMENT:');

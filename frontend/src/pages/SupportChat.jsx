@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import Navbar from '../common/Navbar';
 import './SupportChat.css';
 
-const API_URL = 'http://localhost:8001';
+const API_URL = 'http://172.22.150.248:8001';
 
 const SupportChat = () => {
   const location = useLocation();

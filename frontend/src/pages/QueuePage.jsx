@@ -301,6 +301,7 @@ useEffect(() => {
 
   // Handle ticket called
   notificationSocketService.onTicketCalled((data) => {
+    console.log('🔍 FRONTEND - data.counter:', data.counter);
     console.log('🎫 Ticket called from service:', data);
     
     setQueueData(prev => ({

@@ -32,6 +32,7 @@ function App() {
   const [adminUser, setAdminUser] = useState(null);
   const [superAdminUser, setSuperAdminUser] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [authLoading, setAuthLoading] = useState(true);  // ✅ AJOUT 1
 
   // Session restoration
   useEffect(() => {
@@ -56,6 +57,7 @@ function App() {
         console.error('Error:', e);
       }
     }
+    setAuthLoading(false);  // ✅ AJOUT 2 - Fin du chargement
   }, []);
 
   useEffect(() => {
@@ -123,13 +125,13 @@ function App() {
           <Route
             path="/employee"
             element={
-              employeeUser ? (
+              !authLoading && employeeUser ? (
                 <EmployeeDashboard
                   employee={employeeUser}
                   onLogout={handleLogout}
                 />
               ) : (
-                <EmployeeLogin onLogin={(emp) => setEmployeeUser(emp)} />
+                !authLoading && <EmployeeLogin onLogin={(emp) => setEmployeeUser(emp)} />
               )
             }
           />
@@ -139,46 +141,50 @@ function App() {
           <Route
             path="/vip"
             element={
-              vipUser ? (
+              !authLoading && vipUser ? (
                 <VipDashboard
                   user={vipUser}
                   onLogout={handleLogout}
                 />
               ) : (
-                <VipLogin onLogin={(user) => setVipUser(user)} />
+                !authLoading && <VipLogin onLogin={(user) => setVipUser(user)} />
               )
             }
           />
 
           {/* ===== ADMIN (Counter Manager) ===== */}
-          <Route path="/admin-login" element={<AdminLogin />} />
+          <Route path="/admin-login" element={<AdminLogin onLogin={(user) => setAdminUser(user)} />} />  {/* ✅ AJOUT 3 - onLogin */}
           <Route
             path="/admin"
             element={
-              adminUser ? (
-                <CounterAdminDashboard
-                  admin={adminUser}
-                  onLogout={handleLogout}
-                />
-              ) : (
-                <Navigate to="/admin-login" replace />
-              )
+              !authLoading ? (
+                adminUser ? (
+                  <CounterAdminDashboard
+                    admin={adminUser}
+                    onLogout={handleLogout}
+                  />
+                ) : (
+                  <Navigate to="/admin-login" replace />
+                )
+              ) : null
             }
           />
 
           {/* ===== SUPER ADMIN ===== */}
-          <Route path="/superadmin-login" element={<SuperAdminLogin />} />
+          <Route path="/superadmin-login" element={<SuperAdminLogin onLogin={(user) => setSuperAdminUser(user)} />} />  {/* ✅ AJOUT 4 - onLogin */}
           <Route
             path="/superadmin"
             element={
-              superAdminUser ? (
-                <SuperAdminDashboard
-                  admin={superAdminUser}
-                  onLogout={handleLogout}
-                />
-              ) : (
-                <Navigate to="/superadmin-login" replace />
-              )
+              !authLoading ? (
+                superAdminUser ? (
+                  <SuperAdminDashboard
+                    admin={superAdminUser}
+                    onLogout={handleLogout}
+                  />
+                ) : (
+                  <Navigate to="/superadmin-login" replace />
+                )
+              ) : null
             }
           />
 
@@ -186,14 +192,16 @@ function App() {
           <Route
             path="/counter-admin"
             element={
-              adminUser ? (
-                <CounterAdminDashboard
-                  admin={adminUser}
-                  onLogout={handleLogout}
-                />
-              ) : (
-                <AdminLogin onLogin={(user) => setAdminUser(user)} />
-              )
+              !authLoading ? (
+                adminUser ? (
+                  <CounterAdminDashboard
+                    admin={adminUser}
+                    onLogout={handleLogout}
+                  />
+                ) : (
+                  <AdminLogin onLogin={(user) => setAdminUser(user)} />
+                )
+              ) : null
             }
           />
 

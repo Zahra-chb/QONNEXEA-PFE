@@ -1,5 +1,5 @@
 // frontend/src/services/ticketService.js
-const API_URL = 'http://10.98.148.243:5000';
+const API_URL = 'http://172.22.150.248:5000';
 
 const getToken = () => {
   return localStorage.getItem('auth_token') || localStorage.getItem('token') || '';

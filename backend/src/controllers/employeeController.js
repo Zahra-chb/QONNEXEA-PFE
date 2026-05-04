@@ -111,14 +111,17 @@ const employeeController = {
         { current_ticket_id: nextTicket.id, status: 'busy' },
         { where: { id: counterId } }
       );
-
+    // Récupérer le numéro du compteur
+    const counterData = await Counter.findByPk(counterId);
+    const counterNumber = counterData ? counterData.number : counterId;
       if (global.io) {
-        global.io.emit('ticket_called', {
-          ticket_number: nextTicket.ticket_number,
-          counter_id: counterId,
-          service: nextTicket.ticketService?.name,
-          called_at: new Date()
-        });
+           global.io.emit('ticket_called', {
+      ticket_number: nextTicket.ticket_number,
+      counter: counterNumber,
+      counter_id: counterId,
+      service: nextTicket.ticketService?.name,
+      called_at: new Date()
+    });
         global.io.emit('stats_update', { type: 'ticket', action: 'called' });
       }
 
