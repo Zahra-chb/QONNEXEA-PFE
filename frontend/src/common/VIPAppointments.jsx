@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
 import './VIPAppointments.css';
 
-const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+const API_BASE = 'https://qonnexa-backend-807930488959.europe-west9.run.app';
 
 const VIPAppointments = () => {
   const [appointments, setAppointments] = useState([]);

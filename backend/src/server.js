@@ -94,9 +94,8 @@ const io = new Server(server, {
     origin: [
       'http://localhost:3000',
       'http://127.0.0.1:3000',
-      /////////////////
-      'http://10.164.109.243:3000',   // ← UPDATE THIS
-      'http://10.164.109.243:5000'    // ← UPDATE THIS
+      'https://qonnexa-frontend-807930488959.europe-west9.run.app',
+      'https://qonnexa-backend-807930488959.europe-west9.run.app'
     ],
     credentials: true
   }
@@ -371,7 +370,8 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
       imgSrc: ["'self'", "data:", "https:", "http:"],
-      connectSrc: ["'self'", "ws:", "wss:", "http://10.164.109.243:3000", "http://localhost:3000"],
+
+      connectSrc: ["'self'", "ws:", "wss:", "https://qonnexa-frontend-807930488959.europe-west9.run.app", "https://qonnexa-backend-807930488959.europe-west9.run.app", "http://localhost:3000"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
       objectSrc: ["'none'"],
       mediaSrc: ["'self'"],

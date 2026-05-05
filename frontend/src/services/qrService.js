@@ -1,5 +1,7 @@
 // frontend/src/services/qrService.js
 
+const FRONTEND_URL = 'https://qonnexa-frontend-807930488959.europe-west9.run.app';
+
 class QRService {
   constructor() {
     this.currentToken = null;
@@ -9,8 +11,12 @@ class QRService {
   }
 
   getCurrentHost() {
+<<<<<<< HEAD
     // ✅ Force l'IP du réseau
     return '10.164.109.243';
+=======
+    return FRONTEND_URL;
+>>>>>>> 051ef4ed (deployment files)
   }
 
   generateToken() {
@@ -57,7 +63,11 @@ class QRService {
 
 getCurrentQRUrl() {
   const token = this.getCurrentToken();
+<<<<<<< HEAD
   return `http://10.164.109.243:3000/qonnexea?token=${token}`;
+=======
+  return `${FRONTEND_URL}/qonnexea?token=${token}`;
+>>>>>>> 051ef4ed (deployment files)
 }
   
   validateToken(token) {

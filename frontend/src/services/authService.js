@@ -1,15 +1,6 @@
 // frontend/src/services/authService.js
 
-const getBackendUrl = () => {
-  const hostname = window.location.hostname;
-  // Your IP is 10.98.148.243
-  if (hostname === 'localhost' || hostname === '127.0.0.1') {
-    return 'http://localhost:5000';
-  }
-  return `http://${hostname}:5000`;
-};
-
-const API_URL = `${getBackendUrl()}/api`;
+const API_URL = 'https://qonnexa-backend-807930488959.europe-west9.run.app/api';
 
 const TOKEN_KEY = 'auth_token';
 const USER_KEY = 'user_data';

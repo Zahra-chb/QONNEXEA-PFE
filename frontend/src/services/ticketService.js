@@ -1,5 +1,9 @@
 // frontend/src/services/ticketService.js
+<<<<<<< HEAD
 const API_URL = 'http://10.164.109.243:5000';
+=======
+const API_URL = 'https://qonnexa-backend-807930488959.europe-west9.run.app';
+>>>>>>> 051ef4ed (deployment files)
 
 const getToken = () => {
   return localStorage.getItem('auth_token') || localStorage.getItem('token') || '';

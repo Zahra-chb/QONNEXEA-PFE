@@ -4,6 +4,8 @@ import authService from '../services/authService';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+const API_URL = 'https://qonnexa-backend-807930488959.europe-west9.run.app';
+
 const NotificationsPage = () => {
   const navigate = useNavigate();
   const [darkMode, setDarkMode] = useState(false);
@@ -19,7 +21,7 @@ const NotificationsPage = () => {
     try {
       setLoading(true);
       const token = authService.getToken();
-      const response = await fetch('http://localhost:5000/api/notifications', {
+      const response = await fetch(`${API_URL}/api/notifications`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await response.json();
@@ -62,7 +64,7 @@ const NotificationsPage = () => {
   const handleMarkAsRead = async (id) => {
     try {
       const token = authService.getToken();
-      await fetch(`http://localhost:5000/api/notifications/${id}/read`, {
+      await fetch(`${API_URL}/api/notifications/${id}/read`, {
         method: 'PUT',
         headers: { 
           'Authorization': `Bearer ${token}`,
@@ -81,7 +83,7 @@ const NotificationsPage = () => {
       const token = authService.getToken();
       console.log('🔑 Token:', token);
       
-      const response = await fetch('http://localhost:5000/api/notifications/read-all', {
+      const response = await fetch(`${API_URL}/api/notifications/read-all`, {
         method: 'PUT',
         headers: { 
           'Authorization': `Bearer ${token}`,

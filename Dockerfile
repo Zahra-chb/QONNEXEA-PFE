@@ -1,12 +1,22 @@
-FROM node:20-alpine
+FROM node:20-alpine AS build
 
-WORKDIR /app/frontend
+WORKDIR /app
 
 COPY frontend/package*.json ./
 RUN npm install
 
 COPY frontend/ ./
+RUN npm run build
 
-EXPOSE 3000
+FROM node:20-alpine
 
-CMD ["npm", "run", "start"]
+WORKDIR /app
+
+RUN npm install -g serve
+
+COPY --from=build /app/build ./build
+
+EXPOSE 8080
+
+CMD ["sh", "-c", "serve -s build -l tcp://0.0.0.0:${PORT:-8080}"]
+

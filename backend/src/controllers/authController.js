@@ -46,7 +46,7 @@ const authController = {
           email: user.email,
           role: user.role 
         },
-        process.env.JWT_SECRET || 'bank-queue-secret-2024',
+        process.env.JWT_SECRET || 'bank-queue-dev-secret-2024',
         { expiresIn: '24h' }
       );
 
@@ -123,7 +123,7 @@ const authController = {
           email: user.email,
           role: user.role 
         },
-        process.env.JWT_SECRET || 'bank-queue-secret-2024',
+        process.env.JWT_SECRET || 'bank-queue-dev-secret-2024',
         { expiresIn: '24h' }
       );
 

@@ -6,6 +6,8 @@ import { io } from 'socket.io-client';
 import ticketService from '../services/ticketService';
 import './TrackMyQueue.css';
 
+const SOCKET_URL = 'https://qonnexa-backend-807930488959.europe-west9.run.app';
+
 const TrackMyQueue = () => {
   const navigate = useNavigate();
   const [ticketNumber, setTicketNumber] = useState('');
@@ -20,10 +22,9 @@ const TrackMyQueue = () => {
 
   // Connect to WebSocket
   useEffect(() => {
-    const socketUrl = 'http://localhost:5000';
     console.log('🔌 Connecting to WebSocket...');
     
-    const newSocket = io(socketUrl, {
+    const newSocket = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
       withCredentials: true
     });

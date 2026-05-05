@@ -1,12 +1,9 @@
 # src/llama_api.py
 import os
-from dotenv import load_dotenv
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from groq import Groq
 
-# Charger les variables d'environnement
-load_dotenv()
 
 # Récupérer la clé API depuis .env
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
@@ -82,4 +79,5 @@ def health():
     })
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=8001, debug=True)
+    port = int(os.environ.get("PORT", 8080))  # ← Change 8001 à 8080
+    app.run(host='0.0.0.0', port=port, debug=False)

@@ -1,19 +1,25 @@
 const { Sequelize } = require('sequelize');
 
+const dialectOptions = {
+  useUTC: false,
+  dateStrings: true,
+  typeCast: true
+};
+
+if (process.env.DB_SOCKET_PATH) {
+  dialectOptions.socketPath = process.env.DB_SOCKET_PATH;
+}
+
 const sequelize = new Sequelize(
-  'bank_queue_pfe',
-  'pfe_user',
-  'pfe_password123',
+  process.env.DB_NAME,
+  process.env.DB_USER,
+  process.env.DB_PASSWORD,
   {
-    host: 'localhost',
+    host: process.env.DB_HOST || 'localhost',
     dialect: 'mysql',
     logging: false,
-    timezone: '+01:00',  // Force le fuseau Algérie
-    dialectOptions: {
-      useUTC: false, // Ne pas utiliser UTC
-      dateStrings: true,
-      typeCast: true
-    }
+    timezone: '+01:00',
+    dialectOptions
   }
 );
 

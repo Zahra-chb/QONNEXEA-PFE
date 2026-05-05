@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
 import './VIPNotifications.css';
 
+const API_URL = 'https://qonnexa-backend-807930488959.europe-west9.run.app';
+
 const VIPNotifications = () => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -22,7 +24,7 @@ const VIPNotifications = () => {
         const payload = JSON.parse(atob(token.split('.')[1]));
         const userId = payload.userId;
         
-        const newSocket = io('http://localhost:5000', {
+        const newSocket = io(API_URL, {
           auth: { token }
         });
         
@@ -51,7 +53,7 @@ const VIPNotifications = () => {
   const fetchNotifications = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('/api/notifications', {
+      const response = await fetch(`${API_URL}/api/notifications`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await response.json();
@@ -68,7 +70,7 @@ const VIPNotifications = () => {
   const markAsRead = async (id) => {
     try {
       const token = localStorage.getItem('token');
-      await fetch(`/api/notifications/${id}/read`, {
+      await fetch(`${API_URL}/api/notifications/${id}/read`, {
         method: 'PUT',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -85,7 +87,7 @@ const VIPNotifications = () => {
   const markAllAsRead = async () => {
     try {
       const token = localStorage.getItem('token');
-      await fetch('/api/notifications/read-all', {
+      await fetch(`${API_URL}/api/notifications/read-all`, {
         method: 'PUT',
         headers: { 'Authorization': `Bearer ${token}` }
       });

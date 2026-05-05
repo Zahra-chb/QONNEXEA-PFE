@@ -3,7 +3,8 @@ import { useLocation } from 'react-router-dom';
 import Navbar from '../common/Navbar';
 import './SupportChat.css';
 
-const API_URL = 'http://10.164.109.243:8001';
+// ✅ CHANGE THIS LINE - use local API instead of Cloud Run
+const API_URL = 'https://qonnexa-llama-807930488959.europe-west9.run.app';
 
 const SupportChat = () => {
   const location = useLocation();
@@ -56,6 +57,7 @@ const SupportChat = () => {
       };
       setMessages(prev => [...prev, botMessage]);
     } catch (error) {
+      console.error('Error:', error);
       setMessages(prev => [...prev, { 
         sender: 'bot', 
         text: 'Sorry, an error occurred. Please try again.', 
