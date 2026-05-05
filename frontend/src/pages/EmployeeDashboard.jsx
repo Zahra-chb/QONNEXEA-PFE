@@ -262,6 +262,20 @@ const EmployeeDashboard = () => {
     };
   }, [loadQueueStatus, loadEmployeeCounter]);
 
+    // Force refresh when page becomes visible again (fix tickets disappearing)
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        console.log('👁️ Page became visible, refreshing data...');
+        loadQueueStatus();
+        loadEmployeeCounter();
+      }
+    };
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [loadQueueStatus, loadEmployeeCounter]);
+
   const handleCallNext = async () => {
     if (!counter) {
       setError('No counter assigned');

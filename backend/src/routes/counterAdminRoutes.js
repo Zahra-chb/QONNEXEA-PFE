@@ -4,6 +4,7 @@ const { Ticket, Counter, Appointment, Service, User, Advisor, Notification } = r
 const { Op } = require('sequelize');
 const { v4: uuidv4 } = require('uuid');
 
+
 // Test route - AJOUTE CE CI AU DÉBUT
 router.get('/test-db', async (req, res) => {
   try {
@@ -102,7 +103,154 @@ router.get('/advisors', async (req, res) => {
   }
 });
 
-// Confirm appointment
+// CONFIRMER APPOINTMENT - VERSION SÉCURISÉE
+router.put('/appointments/:id/confirm', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { advisorId } = req.body;
+    
+    console.log(`📝 Confirming appointment: ${id}`);
+    
+    const appointment = await Appointment.findByPk(id, {
+      include: [
+        { model: User, as: 'client', attributes: ['id', 'first_name', 'last_name', 'email'] },
+        { model: Service, as: 'service', attributes: ['id', 'name', 'code'] }
+      ]
+    });
+    
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Appointment not found' });
+    }
+    
+    // Mettre à jour le rendez-vous
+    await appointment.update({
+      advisor_id: advisorId || null,
+      status: 'confirmed',
+      confirmation_status: 'confirmed',
+      confirmed_at: new Date()
+    });
+    
+    // Créer la notification (SANS WebSocket pour éviter l'erreur)
+    let notification = null;
+    if (appointment.user_id) {
+      try {
+        const { v4: uuidv4 } = require('uuid');
+        const formattedDate = new Date(appointment.scheduled_time).toLocaleString();
+        
+        notification = await Notification.create({
+          id: uuidv4(),
+          user_id: appointment.user_id,
+          type: 'appointment_confirmed',
+          title: '✅ Appointment Confirmed',
+          message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${formattedDate} has been CONFIRMED.`,
+          is_read: false,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        });
+        console.log(`✅ Notification created for user ${appointment.user_id}`);
+      } catch (notifError) {
+        console.error('Notification creation failed:', notifError.message);
+        // Continue même si notification échoue
+      }
+    }
+    
+    // Envoyer WebSocket (avec vérification de sécurité)
+    try {
+      if (global.io) {
+        if (appointment.user_id) {
+          global.io.to(`user_${appointment.user_id}`).emit('new_notification', notification);
+        }
+        global.io.emit('appointment_updated', { appointmentId: id, status: 'confirmed' });
+        console.log(`📢 WebSocket: confirmed event sent for appointment ${id}`);
+      } else {
+        console.log('⚠️ WebSocket not available (global.io is null)');
+      }
+    } catch (wsError) {
+      console.error('WebSocket error:', wsError.message);
+      // Ne pas bloquer la réponse
+    }
+    
+    res.json({ success: true, message: 'Appointment confirmed', appointment });
+    
+  } catch (error) {
+    console.error('❌ Error confirming appointment:', error);
+    console.error('Stack trace:', error.stack);
+    res.status(500).json({ success: false, error: error.message, stack: error.stack });
+  }
+});
+
+// ANNULER APPOINTMENT - VERSION SÉCURISÉE
+router.put('/appointments/:id/cancel', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+    
+    console.log(`📝 Cancelling appointment: ${id}`);
+    
+    const appointment = await Appointment.findByPk(id, {
+      include: [
+        { model: User, as: 'client', attributes: ['id', 'first_name', 'last_name', 'email'] },
+        { model: Service, as: 'service', attributes: ['id', 'name', 'code'] }
+      ]
+    });
+    
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Appointment not found' });
+    }
+    
+    const cancelReason = reason || 'Cancelled by admin';
+    
+    await appointment.update({
+      status: 'cancelled',
+      confirmation_status: 'cancelled',
+      cancelled_at: new Date(),
+      cancellation_reason: cancelReason
+    });
+    
+    // Créer la notification
+    let notification = null;
+    if (appointment.user_id) {
+      try {
+        const { v4: uuidv4 } = require('uuid');
+        const formattedDate = new Date(appointment.scheduled_time).toLocaleString();
+        
+        notification = await Notification.create({
+          id: uuidv4(),
+          user_id: appointment.user_id,
+          type: 'appointment_cancelled',
+          title: '❌ Appointment Cancelled',
+          message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${formattedDate} has been CANCELLED. Reason: ${cancelReason}`,
+          is_read: false,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        });
+        console.log(`✅ Cancellation notification created for user ${appointment.user_id}`);
+      } catch (notifError) {
+        console.error('Notification creation failed:', notifError.message);
+      }
+    }
+    
+    // Envoyer WebSocket
+    try {
+      if (global.io) {
+        if (appointment.user_id) {
+          global.io.to(`user_${appointment.user_id}`).emit('new_notification', notification);
+        }
+        global.io.emit('appointment_updated', { appointmentId: id, status: 'cancelled' });
+        console.log(`📢 WebSocket: cancelled event sent for appointment ${id}`);
+      }
+    } catch (wsError) {
+      console.error('WebSocket error:', wsError.message);
+    }
+    
+    res.json({ success: true, message: 'Appointment cancelled', appointment });
+    
+  } catch (error) {
+    console.error('❌ Error cancelling appointment:', error);
+    console.error('Stack trace:', error.stack);
+    res.status(500).json({ success: false, error: error.message, stack: error.stack });
+  }
+});
 router.put('/appointments/:id/confirm', async (req, res) => {
   try {
     const { id } = req.params;
@@ -126,34 +274,49 @@ router.put('/appointments/:id/confirm', async (req, res) => {
       confirmed_at: new Date()
     });
     
-    // Send notification to client
+    // ✅ CRÉER LA NOTIFICATION DANS LA BASE
     if (appointment.user_id) {
+      const { v4: uuidv4 } = require('uuid');
       const notification = await Notification.create({
         id: uuidv4(),
         user_id: appointment.user_id,
         type: 'appointment_confirmed',
-        title: '✅ Appointment Accepted',
-        message: `Your VIP appointment for ${appointment.service?.name} on ${new Date(appointment.scheduled_time).toLocaleString()} has been ACCEPTED.`,
+        title: '✅ Appointment Confirmed',
+        message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${new Date(appointment.scheduled_time).toLocaleString()} has been CONFIRMED.`,
         is_read: false,
         createdAt: new Date(),
         updatedAt: new Date()
       });
       
-      // Emit WebSocket event
+      // ✅ ÉMETTRE VIA WEBSOCKET VERS LE CLIENT SPECIFIQUE
       if (global.io) {
-        global.io.emit(`notification_${appointment.user_id}`, notification);
-        global.io.emit('appointment_updated', { id: appointment.id, status: 'confirmed' });
+        // Émettre à la room spécifique de l'utilisateur
+        global.io.to(`user_${appointment.user_id}`).emit('new_notification', notification);
+        global.io.to(`appointment_${appointment.user_id}`).emit('appointment_confirmed', {
+          appointmentId: id,
+          status: 'confirmed',
+          message: notification.message
+        });
+        
+        // Émettre globalement aussi
+        global.io.emit('notification_created', {
+          userId: appointment.user_id,
+          notification: notification
+        });
+        
+        console.log(`📢 WebSocket: Notification sent to user_${appointment.user_id}`);
       }
     }
     
     res.json({ success: true, message: 'Appointment confirmed' });
+    
   } catch (error) {
     console.error('Error confirming appointment:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
-// Cancel appointment
+// Annuler un rendez-vous (AVEC NOTIFICATION WEBSOCKET)
 router.put('/appointments/:id/cancel', async (req, res) => {
   try {
     const { id } = req.params;
@@ -170,34 +333,45 @@ router.put('/appointments/:id/cancel', async (req, res) => {
       return res.status(404).json({ success: false, error: 'Appointment not found' });
     }
     
+    const cancelReason = reason || 'Cancelled by admin';
+    
     await appointment.update({
       status: 'cancelled',
       confirmation_status: 'cancelled',
       cancelled_at: new Date(),
-      cancellation_reason: reason || 'Cancelled by admin'
+      cancellation_reason: cancelReason
     });
     
-    // Send notification to client
+    // ✅ CRÉER LA NOTIFICATION D'ANNULATION
     if (appointment.user_id) {
+      const { v4: uuidv4 } = require('uuid');
       const notification = await Notification.create({
         id: uuidv4(),
         user_id: appointment.user_id,
         type: 'appointment_cancelled',
         title: '❌ Appointment Cancelled',
-        message: `Your VIP appointment for ${appointment.service?.name} on ${new Date(appointment.scheduled_time).toLocaleString()} has been CANCELLED. Reason: ${reason || 'Cancelled by admin'}`,
+        message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${new Date(appointment.scheduled_time).toLocaleString()} has been CANCELLED. Reason: ${cancelReason}`,
         is_read: false,
         createdAt: new Date(),
         updatedAt: new Date()
       });
       
-      // Emit WebSocket event
+      // ✅ ÉMETTRE VIA WEBSOCKET
       if (global.io) {
-        global.io.emit(`notification_${appointment.user_id}`, notification);
-        global.io.emit('appointment_updated', { id: appointment.id, status: 'cancelled' });
+        global.io.to(`user_${appointment.user_id}`).emit('new_notification', notification);
+        global.io.to(`appointment_${appointment.user_id}`).emit('appointment_cancelled', {
+          appointmentId: id,
+          status: 'cancelled',
+          reason: cancelReason,
+          message: notification.message
+        });
+        
+        console.log(`📢 WebSocket: Cancellation sent to user_${appointment.user_id}`);
       }
     }
     
     res.json({ success: true, message: 'Appointment cancelled' });
+    
   } catch (error) {
     console.error('Error cancelling appointment:', error);
     res.status(500).json({ success: false, error: error.message });

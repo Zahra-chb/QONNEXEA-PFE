@@ -3,67 +3,89 @@ const { Op } = require('sequelize');
 
 const employeeController = {
   // Get employee dashboard
-  async getDashboard(req, res) {
-    try {
-      const employeeId = req.user.id;
-      
-      const counter = await Counter.findOne({ where: { employee_id: employeeId } });
-      
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      
-      const servedToday = await Ticket.count({
-        where: {
-          counter_id: counter?.id,
-          status: 'completed',
-          completed_at: { [Op.between]: [today, tomorrow] }
-        }
-      });
-      
-      const waitingTickets = await Ticket.count({
-        where: { status: 'waiting' }
-      });
-      
-      let currentTicket = null;
-      if (counter?.current_ticket_id) {
-        currentTicket = await Ticket.findByPk(counter.current_ticket_id, {
-          include: [{ model: Service, as: 'ticketService' }]
-        });
-      }
-      
-      res.json({
+async getDashboard(req, res) {
+  try {
+    const employeeId = req.user.id;
+    
+    // Chercher le compteur assigné à cet employé
+    const counter = await Counter.findOne({ 
+      where: { employee_id: employeeId }
+    });
+    
+    if (!counter) {
+      return res.json({
         success: true,
         dashboard: {
           employee: {
             name: `${req.user.first_name} ${req.user.last_name}`,
-            counter: counter?.number || 'N/A',
-            status: counter?.status || 'inactive'
+            counter: 'No counter assigned',
+            status: 'inactive'
           },
           stats: {
-            served_today: servedToday,
-            waiting_tickets: waitingTickets,
+            served_today: 0,
+            waiting_tickets: 0,
             avg_service_time: '0'
           },
-          current_ticket: currentTicket ? {
-            id: currentTicket.id,
-            number: currentTicket.ticket_number,
-            service: currentTicket.ticketService?.name,
-            customer_name: currentTicket.customer_name,
-            status: currentTicket.status
-          } : null
+          current_ticket: null
         }
       });
-      
-    } catch (error) {
-      console.error('Dashboard error:', error);
-      res.status(500).json({
-        success: false,
-        error: error.message
+    }
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    
+    const servedToday = await Ticket.count({
+      where: {
+        counter_id: counter.id,
+        status: 'completed',
+        completed_at: { [Op.between]: [today, tomorrow] }
+      }
+    });
+    
+    const waitingTickets = await Ticket.count({
+      where: { status: 'waiting' }
+    });
+    
+    let currentTicket = null;
+    if (counter.current_ticket_id) {
+      currentTicket = await Ticket.findByPk(counter.current_ticket_id, {
+        include: [{ model: Service, as: 'ticketService' }]
       });
     }
-  },
+    
+    res.json({
+      success: true,
+      dashboard: {
+        employee: {
+          name: `${req.user.first_name} ${req.user.last_name}`,
+          counter: counter.number,
+          status: counter.status
+        },
+        stats: {
+          served_today: servedToday,
+          waiting_tickets: waitingTickets,
+          avg_service_time: '0'
+        },
+        current_ticket: currentTicket ? {
+          id: currentTicket.id,
+          number: currentTicket.ticket_number,
+          service: currentTicket.ticketService?.name,
+          customer_name: currentTicket.customer_name,
+          status: currentTicket.status
+        } : null
+      }
+    });
+    
+  } catch (error) {
+    console.error('Dashboard error:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+},
 
   // Call next ticket
   async callNextTicket(req, res) {

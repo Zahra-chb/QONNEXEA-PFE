@@ -5,6 +5,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import surveyService from '../services/surveyService';
 import './Satisfaction.css';
+import { API_URL } from '../config';
+
 
 const Satisfaction = () => {
   const navigate = useNavigate();
@@ -31,64 +33,56 @@ const Satisfaction = () => {
 
   // Load ticket information on page load
   useEffect(() => {
-    const loadTicketInfo = () => {
-      // 1. Try from location.state
-      if (location.state?.ticket) {
-        const ticket = location.state.ticket;
-        setTicketId(ticket.id);
-        setTicketNumber(ticket.number || ticket.ticket_number || 'Unknown');
-        setTicketServiceName(ticket.service || 'Unknown');
-        console.log('✅ Ticket from location.state:', ticket);
-        return;
-      }
-      
-      // 2. Try from completedTicket
-      const completedTicket = localStorage.getItem('completedTicket');
-      if (completedTicket) {
-        try {
-          const ticket = JSON.parse(completedTicket);
+const loadTicketInfo = () => {
+  console.log('🔍 Loading ticket info...');
+  
+  // 1. Vérifier les différents endroits où le ticket peut être stocké
+  const possibleSources = [
+    location.state?.ticket,
+    localStorage.getItem('ticketToEvaluate'),
+    localStorage.getItem('completedTicket'),
+    localStorage.getItem('lastCompletedTicket'),
+    localStorage.getItem('currentTicket')
+  ];
+  
+  for (const source of possibleSources) {
+    if (source) {
+      try {
+        const ticket = typeof source === 'string' ? JSON.parse(source) : source;
+        if (ticket && (ticket.id || ticket.number)) {
+          console.log('✅ Ticket found:', ticket.number);
           setTicketId(ticket.id);
           setTicketNumber(ticket.number || ticket.ticket_number || 'Unknown');
           setTicketServiceName(ticket.service || 'Unknown');
-          console.log('✅ Ticket from completedTicket:', ticket);
           return;
-        } catch(e) {}
+        }
+      } catch(e) {
+        console.error('Error parsing:', e);
       }
-      
-      // 3. Try from completedTicketData
-      const savedTicketData = localStorage.getItem('completedTicketData');
-      if (savedTicketData) {
-        try {
-          const ticket = JSON.parse(savedTicketData);
-          setTicketId(ticket.id);
-          setTicketNumber(ticket.number || 'Unknown');
-          setTicketServiceName(ticket.service || 'Unknown');
-          console.log('✅ Ticket from completedTicketData:', ticket);
-          return;
-        } catch(e) {}
-      }
-      
-      // 4. Try from currentTicket
-      const currentTicket = localStorage.getItem('currentTicket');
-      if (currentTicket) {
-        try {
-          const ticket = JSON.parse(currentTicket);
-          setTicketId(ticket.id);
-          setTicketNumber(ticket.number || ticket.ticket_number || 'Unknown');
-          setTicketServiceName(ticket.service || 'Unknown');
-          console.log('✅ Ticket from currentTicket:', ticket);
-          return;
-        } catch(e) {}
-      }
-      
-      // 5. If no ticket found, ask to create one
-      console.log('❌ No ticket found');
-      const confirm = window.confirm('No ticket found. Would you like to create a ticket first?');
-      if (confirm) {
-        navigate('/create-ticket');
-      }
-    };
-    
+    }
+  }
+  
+  // 2. Vérifier l'URL
+  const urlTicketId = window.location.pathname.split('/').pop();
+  if (urlTicketId && urlTicketId !== 'satisfaction') {
+    console.log('🔍 Trying URL ticket:', urlTicketId);
+    setTicketNumber(urlTicketId);
+    fetch(`${API_URL}/api/tickets/${urlTicketId}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.ticket) {
+          setTicketId(data.ticket.id);
+          setTicketNumber(data.ticket.number);
+          setTicketServiceName(data.ticket.service);
+        }
+      })
+      .catch(err => console.error('Error:', err));
+    return;
+  }
+  
+  console.log('❌ No ticket found');
+};
+
     loadTicketInfo();
   }, [location.key, navigate]);
 
@@ -186,9 +180,7 @@ const Satisfaction = () => {
     <div className="satisfaction-page">
       <Navbar />
       <div className="satisfaction-container">
-        <div className="ticket-info-simple">
-          <span className="ticket-number-simple">{ticketNumber}</span>
-        </div>
+
         
         <h1 className="satisfaction-title">How was your experience?</h1>
         <p className="satisfaction-subtitle">Your feedback helps us serve you better</p>

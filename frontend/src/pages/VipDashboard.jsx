@@ -206,45 +206,89 @@ const VipDashboard = ({ user, onLogout }) => {
     }
   }, [formData.date, formData.serviceId, loadBookedSlots]);
   
-  useEffect(() => {
-    const token = getToken();
-    if (!token) return;
-    
-    const newSocket = io(API_URL, {
-      transports: ['websocket', 'polling'],
-      withCredentials: true,
-      auth: { token }
-    });
-    
-    newSocket.on('connect', () => {
-      if (user?.id) {
-        newSocket.emit('join', user.id);
-        newSocket.emit('track-appointments', user.id);
-        setTimeout(() => {
-          refreshAppointments();
-          loadNotifications();
-        }, 500);
-      }
-    });
-    
-    newSocket.on('appointment_created', (data) => {
-      if (data.userId === user?.id) {
+// WebSocket connection - VERSION CORRIGÉE AVEC NOTIFICATIONS
+useEffect(() => {
+  const token = getToken();
+  if (!token) {
+    console.log('❌ No token, cannot connect WebSocket');
+    return;
+  }
+  
+  console.log('🔌 VIP WebSocket connecting...');
+  
+  const newSocket = io(API_URL, {
+    transports: ['websocket', 'polling'],
+    withCredentials: true,
+    auth: { token }
+  });
+  
+  newSocket.on('connect', () => {
+    console.log('🟢 VIP WebSocket connected');
+    if (user?.id) {
+      newSocket.emit('join', user.id);
+      newSocket.emit('track-appointments', user.id);
+      console.log(`📡 VIP joined room user_${user.id}`);
+      setTimeout(() => {
         refreshAppointments();
         loadNotifications();
-      }
-    });
-    newSocket.on('appointment_confirmed', () => refreshAppointments());
-    newSocket.on('appointment_cancelled', () => refreshAppointments());
-    newSocket.on('appointment_updated', () => refreshAppointments());
-    newSocket.on('new_notification', (notification) => {
-      setNotifications(prev => [notification, ...prev]);
-      setUnreadCount(prev => prev + 1);
-      refreshAppointments();
-    });
-    
-    return () => { if (newSocket) newSocket.disconnect(); };
-  }, [user?.id, refreshAppointments, loadNotifications]);
+      }, 500);
+    }
+  });
   
+  newSocket.on('disconnect', () => {
+    console.log('🔴 VIP WebSocket disconnected');
+  });
+  
+  newSocket.on('connect_error', (err) => {
+    console.error('❌ WebSocket connection error:', err.message);
+  });
+  
+  // ✅ CES 4 LISTENERS SONT POUR LES NOTIFICATIONS
+  newSocket.on('new_notification', (notification) => {
+    console.log('📢 VIP received notification:', notification);
+    setNotifications(prev => [notification, ...prev]);
+    setUnreadCount(prev => prev + 1);
+    
+    // Afficher la notification dans le navigateur
+    if (Notification.permission === 'granted') {
+      new Notification(notification.title, {
+        body: notification.message,
+        icon: '/vip-icon.png'
+      });
+    }
+    refreshAppointments();
+  });
+  
+  newSocket.on('appointment_confirmed', (data) => {
+    console.log('✅ Appointment confirmed via WebSocket:', data);
+    refreshAppointments();
+    loadNotifications();
+  });
+  
+  newSocket.on('appointment_cancelled', (data) => {
+    console.log('❌ Appointment cancelled via WebSocket:', data);
+    refreshAppointments();
+    loadNotifications();
+  });
+  
+  newSocket.on('appointment_updated', (data) => {
+    console.log('🔄 Appointment updated via WebSocket:', data);
+    refreshAppointments();
+  });
+  
+  newSocket.on('appointment_created', (data) => {
+    console.log('📅 Appointment created via WebSocket:', data);
+    if (data.userId === user?.id) {
+      refreshAppointments();
+      loadNotifications();
+    }
+  });
+  
+  return () => { 
+    if (newSocket) newSocket.disconnect();
+  };
+}, [user?.id, refreshAppointments, loadNotifications]);
+
   useEffect(() => {
     refreshAppointments();
     loadServices();

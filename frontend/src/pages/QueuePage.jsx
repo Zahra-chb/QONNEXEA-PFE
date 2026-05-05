@@ -1,8 +1,8 @@
 import Navbar from "../common/Navbar";
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { SOCKET_URL } from '../config';
+import { SOCKET_URL, API_URL } from '../config';
 import ticketService from '../services/ticketService';
 import notificationSocketService from '../services/notificationSocketService';
 import './QueuePage.css';
@@ -18,6 +18,7 @@ const getServiceFullName = (code) => {
 };
 
 const QueuePage = () => {
+  const { ticketId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   
@@ -36,18 +37,31 @@ const QueuePage = () => {
   const [notifications, setNotifications] = useState([]);
   const [showSatisfactionPrompt, setShowSatisfactionPrompt] = useState(false);
   
-  const getStoredTicket = () => {
-    if (location.state?.ticket) {
-      const ticket = location.state.ticket;
-      localStorage.setItem('currentTicket', JSON.stringify(ticket));
+ const getStoredTicket = () => {
+  // 1. Essayez location.state d'abord
+  if (location.state?.ticket) {
+    const ticket = location.state.ticket;
+    localStorage.setItem('currentTicket', JSON.stringify(ticket));
+    console.log('✅ Ticket from location.state:', ticket.number);
+    return ticket;
+  }
+  
+  // 2. Sinon, essayez localStorage
+  const savedTicket = localStorage.getItem('currentTicket');
+  if (savedTicket) {
+    try {
+      const ticket = JSON.parse(savedTicket);
+      console.log('✅ Ticket from localStorage:', ticket.number);
       return ticket;
+    } catch(e) {
+      console.error('Error parsing ticket:', e);
     }
-    const savedTicket = localStorage.getItem('currentTicket');
-    if (savedTicket) {
-      return JSON.parse(savedTicket);
-    }
-    return null;
-  };
+  }
+  
+  // 3. Si rien trouvé
+  console.log('❌ No ticket found');
+  return null;
+};
   
   const storedTicket = getStoredTicket();
   const hasTicket = !!storedTicket;
@@ -72,8 +86,7 @@ const QueuePage = () => {
   const serviceCode = storedTicket?.code || storedTicket?.service_code || storedTicket?.service || 'A';
   const serviceName = getServiceFullName(serviceCode);
   const ticketNumber = storedTicket?.number || storedTicket?.ticket_number;
-  const ticketId = storedTicket?.id;
-  
+const storedTicketId = storedTicket?.id;  
   // ✅ Function to show browser notification
   const showBrowserNotification = (title, message) => {
     if ('Notification' in window && Notification.permission === 'granted') {
@@ -155,30 +168,30 @@ const QueuePage = () => {
             const ticket = ticketResponse.ticket;
             
             if (ticket.status === 'completed') {
-              setShowSatisfactionPrompt(true);
-              localStorage.setItem('completedTicketId', ticket.id);
-              localStorage.setItem('completedTicketNumber', ticket.ticket_number);
-              localStorage.setItem('completedTicketService', ticket.service);
-              
-              const completedTicket = {
-                id: ticket.id,
-                number: ticket.ticket_number,
-                service: ticket.service,
-                position: 0,
-                status: 'completed'
-              };
-              localStorage.setItem('completedTicketData', JSON.stringify(completedTicket));
-              localStorage.setItem('completedTicket', JSON.stringify(completedTicket));
-              
-              setTimeout(() => {
-                navigate('/satisfaction', { 
-                  state: { 
-                    ticket: completedTicket
-                  }
-                });
-              }, 3000);
-              return;
-            }
+  setShowSatisfactionPrompt(true);
+  
+  // Sauvegarder le ticket dans localStorage de façon PERSISTANTE
+  const completedTicket = {
+    id: ticket.id,
+    number: ticket.ticket_number,
+    service: ticket.service,
+    position: 0,
+    status: 'completed',
+    created_at: new Date().toISOString()
+  };
+  
+  // Sauvegarder dans plusieurs endroits pour être sûr
+  localStorage.setItem('completedTicket', JSON.stringify(completedTicket));
+  localStorage.setItem('lastCompletedTicket', JSON.stringify(completedTicket));
+  localStorage.setItem('ticketToEvaluate', JSON.stringify(completedTicket));
+  
+  console.log('✅ Ticket completed and saved:', completedTicket.number);
+  
+  setTimeout(() => {
+    navigate('/satisfaction');
+  }, 3000);
+  return;
+}
             
             if (ticket.counter && (ticket.status === 'called' || ticket.status === 'serving')) {
               setQueueData(prev => ({ ...prev, counter: ticket.counter, status: ticket.status }));

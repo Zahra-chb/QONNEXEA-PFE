@@ -207,72 +207,78 @@ if (surveyData.success && surveyData.data) {
     }
   }, [reportDate, API_BASE]);
 
-  const confirmAppointment = async (appointmentId) => {
-    const advisorId = selectedAdvisor[appointmentId];
-    if (!advisorId) {
-      alert('Please select an advisor first');
-      return;
-    }
+const confirmAppointment = async (appointmentId) => {
+  const advisorId = selectedAdvisor[appointmentId];
+  if (!advisorId) {
+    alert('Please select an advisor first');
+    return;
+  }
+  
+  try {
+    const token = getToken();
+    const response = await fetch(`${API_BASE}/api/counter-admin/appointments/${appointmentId}/confirm`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ advisorId })
+    });
     
-    try {
-      const token = getToken();
-      const response = await fetch(`${API_BASE}/api/counter-admin/appointments/${appointmentId}/confirm`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ advisorId })
+    const data = await response.json();
+    
+    if (data.success) {
+      setSelectedAdvisor(prev => {
+        const newState = { ...prev };
+        delete newState[appointmentId];
+        return newState;
       });
       
-      const data = await response.json();
+      await refreshAllData();
       
-      if (data.success) {
-        setSelectedAdvisor(prev => {
-          const newState = { ...prev };
-          delete newState[appointmentId];
-          return newState;
-        });
-        
-        await refreshAllData();
-        alert('✅ Appointment confirmed successfully!');
-      } else {
-        alert('❌ Error: ' + data.error);
-      }
-    } catch (err) {
-      console.error('Error confirming appointment:', err);
-      alert('Network error');
+      // ✅ Afficher confirmation à l'admin
+      alert('✅ Appointment confirmed! Client has been notified via WebSocket.');
+    } else {
+      alert('❌ Error: ' + data.error);
     }
-  };
+  } catch (err) {
+    console.error('Error confirming appointment:', err);
+    alert('Network error');
+  }
+};
 
-  const cancelAppointment = async (appointmentId) => {
-    const reason = prompt('Why are you cancelling this appointment?', 'Schedule conflict');
-    if (!reason) return;
+const cancelAppointment = async (appointmentId) => {
+  const reason = prompt('Why are you cancelling this appointment?', 'Schedule conflict');
+  if (!reason) return;
+  
+  console.log('🔍 Cancel clicked for appointment:', appointmentId);
+  
+  try {
+    const token = getToken();
     
-    try {
-      const token = getToken();
-      const response = await fetch(`${API_BASE}/api/counter-admin/appointments/${appointmentId}/cancel`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ reason })
-      });
-      
-      const data = await response.json();
-      
-      if (data.success) {
-        await refreshAllData();
-        alert('❌ Appointment cancelled successfully!');
-      } else {
-        alert('❌ Error: ' + data.error);
-      }
-    } catch (err) {
-      console.error('Error cancelling appointment:', err);
-      alert('Network error');
+    const response = await fetch(`${API_BASE}/api/counter-admin/appointments/${appointmentId}/cancel`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ reason })
+    });
+    
+    const data = await response.json();
+    console.log('🔍 Response:', data);
+    
+    if (data.success) {
+      alert('❌ Appointment cancelled successfully!');
+      await refreshAllData();
+    } else {
+      alert('❌ Error: ' + (data.error || 'Unknown error'));
     }
-  };
+  } catch (err) {
+    console.error('Error cancelling appointment:', err);
+    alert('Network error: ' + err.message);
+  }
+};
 
   useEffect(() => {
     const newSocket = io(API_BASE, {

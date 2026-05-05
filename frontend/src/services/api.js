@@ -42,15 +42,33 @@ const api = {
         responseData = await response.text();
       }
       
-      if (!response.ok) {
-        return {
-          success: false,
-          error: responseData.message || responseData.error || `HTTP ${response.status}`,
-          status: response.status,
-          data: responseData
-        };
-      }
-      
+if (!response.ok) {
+  // ✅ AJOUTE ICI - Gestion automatique du token expiré
+  if (response.status === 401) {
+    console.log('🔐 Token expiré - Déconnexion automatique');
+    localStorage.clear();
+    // Rediriger vers la page de login selon le rôle
+    const currentPath = window.location.pathname;
+    if (currentPath.includes('/employee')) {
+      window.location.href = '/employee-login';
+    } else if (currentPath.includes('/admin')) {
+      window.location.href = '/admin-login';
+    } else if (currentPath.includes('/vip')) {
+      window.location.href = '/vip-login';
+    } else if (currentPath.includes('/superadmin')) {
+      window.location.href = '/superadmin-login';
+    } else {
+      window.location.href = '/';
+    }
+  }
+  
+  return {
+    success: false,
+    error: responseData.message || responseData.error || `HTTP ${response.status}`,
+    status: response.status,
+    data: responseData
+  };
+}
       return {
         success: true,
         data: responseData,

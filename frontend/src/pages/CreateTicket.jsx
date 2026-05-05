@@ -74,7 +74,7 @@ const CreateTicket = () => {
         };
         
         localStorage.setItem('currentTicket', JSON.stringify(ticketToSave));
-        navigate('/queue', { state: { ticket: data.ticket } });
+        navigate(`/track-queue/${data.ticket.number}`, { state: { ticket: data.ticket } });
       } else {
         setError(data.error || 'Error creating ticket');
       }

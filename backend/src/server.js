@@ -38,10 +38,50 @@ const faqRoutes = require('./routes/faqRoutes');
 const priorityRoutes = require('./routes/priorityRoutes');
 const ticketRoutes = require('./routes/ticketRoutes');
 const { sequelize } = require('./config/database');
+
+// ==================== SÉQUENCE GLOBALE POUR TICKETS SÉQUENTIELS ====================
+let globalSequence = null;
+let lastSequenceDate = null;
+
+async function getNextGlobalSequence() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  
+  // Vérifier si on a changé de jour
+  const todayStr = today.toISOString().split('T')[0];
+  
+  if (lastSequenceDate !== todayStr) {
+    // Chercher le dernier ticket créé aujourd'hui
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    
+    const lastTicket = await Ticket.findOne({
+      where: {
+        createdAt: { [Op.between]: [today, tomorrow] }
+      },
+      order: [['createdAt', 'DESC']]
+    });
+    
+    if (lastTicket && lastTicket.ticket_number) {
+      const match = lastTicket.ticket_number.match(/\d+$/);
+      if (match) {
+        globalSequence = parseInt(match[0]);
+      } else {
+        globalSequence = 0;
+      }
+    } else {
+      globalSequence = 0;
+    }
+    lastSequenceDate = todayStr;
+  }
+  
+  globalSequence++;
+  return globalSequence;
+}
+
 const surveyRoutes = require('./routes/surveyRoutes');
 const superAdminRoutes = require('./routes/superAdminRoutes');
-// Dans server.js, vers la ligne 600 avec les autres routes
-// app.use('/api/superadmin', superAdminRoutes);
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -55,8 +95,8 @@ const io = new Server(server, {
       'http://localhost:3000',
       'http://127.0.0.1:3000',
       /////////////////
-      'http://172.22.150.248:3000',   // ← UPDATE THIS
-      'http://172.22.150.248:5000'    // ← UPDATE THIS
+      'http://10.164.109.243:3000',   // ← UPDATE THIS
+      'http://10.164.109.243:5000'    // ← UPDATE THIS
     ],
     credentials: true
   }
@@ -123,6 +163,16 @@ const broadcastTicketUpdate = async (ticketNumber) => {
   try {
     const { Ticket, Service, Counter, Notification } = require('./models');
     const { Op } = require('sequelize');
+    // ==================== FONCTIONS POUR LES NOTIFICATIONS ====================
+function wasQueueNotificationSent(ticketNumber, threshold) {
+  const key = `${ticketNumber}_${threshold}`;
+  return sentQueueNotifications.has(key);
+}
+
+function markQueueNotificationAsSent(ticketNumber, threshold) {
+  const key = `${ticketNumber}_${threshold}`;
+  sentQueueNotifications.add(key);
+}
     const { v4: uuidv4 } = require('uuid');
     
     // Get fresh ticket data
@@ -321,7 +371,7 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
       imgSrc: ["'self'", "data:", "https:", "http:"],
-      connectSrc: ["'self'", "ws:", "wss:", "http://172.22.150.248:3000", "http://localhost:3000"],
+      connectSrc: ["'self'", "ws:", "wss:", "http://10.164.109.243:3000", "http://localhost:3000"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
       objectSrc: ["'none'"],
       mediaSrc: ["'self'"],
@@ -689,53 +739,70 @@ app.get('/api/counters', async (req, res) => {
 // ==================== TICKET ROUTES ====================
 
 // Create normal ticket (physical or virtual)
-// ==================== TICKET GENERATION ====================
 app.post('/api/tickets/generate', async (req, res) => {
+  const transaction = await sequelize.transaction();
+  
   try {
     const { serviceCode, customerName, ticketType } = req.body;
     
     if (!serviceCode) {
+      await transaction.rollback();
       return res.status(400).json({ success: false, error: 'Service code is required' });
     }
 
-    const service = await Service.findOne({ where: { code: serviceCode, is_active: true } });
+    const service = await Service.findOne({ 
+      where: { code: serviceCode, is_active: true },
+      transaction 
+    });
+    
     if (!service) {
+      await transaction.rollback();
       return res.status(400).json({ success: false, error: `Service ${serviceCode} not available` });
     }
 
-    // ✅ SÉQUENCE GLOBALE - Tous les services confondus
+    // Séquence globale AVEC VERROUILLAGE
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
-
-        const lastTicket = await Ticket.findOne({
+    
+    const lastTicket = await Ticket.findOne({
       where: {
         createdAt: { [Op.between]: [today, tomorrow] }
       },
-      order: [['createdAt', 'DESC']]
+      order: [['createdAt', 'DESC']],
+      lock: transaction.LOCK.UPDATE,
+      transaction
     });
-
-    let finalSequence = 1;
+    
+    let globalSeq = 1;
     if (lastTicket && lastTicket.ticket_number) {
       const match = lastTicket.ticket_number.match(/\d+$/);
       if (match) {
-        finalSequence = parseInt(match[0]) + 1;
+        globalSeq = parseInt(match[0]) + 1;
       }
     }
-
-    let ticketNumber = `${serviceCode}${finalSequence.toString().padStart(3, '0')}`;
     
-    let existingTicket = await Ticket.findOne({ where: { ticket_number: ticketNumber } });
-    while (existingTicket) {
-      finalSequence++;
-      ticketNumber = `${serviceCode}${finalSequence.toString().padStart(3, '0')}`;
-      existingTicket = await Ticket.findOne({ where: { ticket_number: ticketNumber } });
+    const ticketNumber = `${serviceCode}${globalSeq.toString().padStart(3, '0')}`;
+    
+    // Vérification finale pour éviter les doublons
+    const existing = await Ticket.findOne({
+      where: { ticket_number: ticketNumber },
+      transaction
+    });
+    
+    if (existing) {
+      await transaction.rollback();
+      return res.status(409).json({ 
+        success: false, 
+        error: `Ticket ${ticketNumber} already exists. Please retry.` 
+      });
     }
-
-
     
-    const waitingCount = await Ticket.count({ where: { status: 'waiting' } });
+    const waitingCount = await Ticket.count({ 
+      where: { status: 'waiting' },
+      transaction 
+    });
     const estimatedWait = Math.max(5, (waitingCount + 1) * 5);
 
     const ticket = await Ticket.create({
@@ -748,9 +815,11 @@ app.post('/api/tickets/generate', async (req, res) => {
       is_appointment: false,
       estimated_wait_time: estimatedWait,
       ticket_type: ticketType === 'physical' ? 'physical' : 'virtual'
-    });
+    }, { transaction });
     
-    console.log(`✅ Ticket ${ticketNumber} created - Global sequence #${finalSequence}`);
+    await transaction.commit();
+    
+    console.log(`✅ Ticket ${ticketNumber} created - Global sequence #${globalSeq}`);
 
     if (global.io) {
       global.io.emit('ticket_created', {
@@ -769,15 +838,17 @@ app.post('/api/tickets/generate', async (req, res) => {
         estimated_wait: estimatedWait,
         created_at: ticket.createdAt,
         type: ticket.ticket_type,
-        global_sequence: finalSequence
+        global_sequence: globalSeq
       }
     });
 
   } catch (error) {
+    await transaction.rollback();
     console.error('❌ ERROR:', error);
     res.status(500).json({ success: false, error: error.message });
   }
-});
+});  
+
 
 // VIP appointment booking
 app.post('/api/tickets/vip-appointment', async (req, res) => {
@@ -1325,12 +1396,12 @@ app.get('/api/tickets/queue', async (req, res) => {
     const count = await Ticket.count({ where });
     
     // ✅ CHANGE DE 5 À 50 POUR VOIR TOUS LES TICKETS
-    const nextTickets = await Ticket.findAll({
-      where,
-      include: [{ model: Service, as: 'ticketService' }],
-      order: [['createdAt', 'ASC']],
-      limit: 50  // ← ICI
-    });
+const nextTickets = await Ticket.findAll({
+  where,
+  include: [{ model: Service, as: 'ticketService' }],
+  order: [['createdAt', 'ASC']],  
+  limit: 50
+});
     
     const activeCounters = await Counter.count({
       where: { 
@@ -2388,8 +2459,7 @@ if (appointment.user_id) {
     id: uuidv4(),
     user_id: appointment.user_id,
     type: 'appointment_confirmed',
-    title: '✅ Appointment Confirmed',
-    message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${formattedDate} has been ACCEPTED.`,
+    message: `✅ Appointment Confirmed: Your VIP appointment for ${appointment.service?.name || 'service'} on ${formattedDate} has been ACCEPTED.`,
     is_read: false,
     createdAt: new Date(),
     updatedAt: new Date()
@@ -2447,15 +2517,14 @@ app.put('/api/admin/appointments/:id/cancel', async (req, res) => {
       const formattedDate = new Date(appointment.scheduled_time).toLocaleString();
       
       await Notification.create({
-        id: uuidv4(),
-        user_id: appointment.user_id,
-        type: 'appointment_cancelled',
-        title: '❌ Appointment Cancelled',
-        message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${formattedDate} has been CANCELLED. Reason: ${cancelReason}`,
-        is_read: false,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      });
+  id: uuidv4(),
+  user_id: appointment.user_id,
+  type: 'appointment_cancelled',
+  message: `❌ Appointment Cancelled: Your VIP appointment for ${appointment.service?.name || 'service'} on ${formattedDate} has been CANCELLED. Reason: ${cancelReason}`,
+  is_read: false,
+  createdAt: new Date(),
+  updatedAt: new Date()
+});
     }
     
     // BROADCAST VIA WEBSOCKET
@@ -2767,7 +2836,7 @@ console.log('✅ Database sync skipped (tables already exist)');      console.lo
       console.log('='.repeat(70));
       console.log(`✅ Local access: http://localhost:${PORT}`);
       //////////////////////////////////////////
-      console.log(`✅ Network access: http://172.22.150.248:${PORT}`);
+      console.log(`✅ Network access: http://10.164.109.243:${PORT}`);
       console.log(`✅ WebSocket server ready`);
       console.log(`✅ Health check: http://localhost:${PORT}/health`);
       console.log('\n📋 TICKET MANAGEMENT:');

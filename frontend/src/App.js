@@ -113,6 +113,7 @@ function App() {
 
           {/* ===== TICKET TRACKING ===== */}
           <Route path="/queue" element={<QueuePage />} />
+          <Route path="/track-queue/:ticketId" element={<QueuePage />} />
           <Route path="/track-queue" element={<TrackQueue />} />
           <Route path="/track-queue/:ticketId" element={<TrackQueue />} />
 
