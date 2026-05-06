@@ -124,42 +124,68 @@ const Tablet = () => {
     });
   };
 
-  const handlePhysicalTicket = async (service) => {
-    try {
-      setCreatingTicket(true);
-      setError('');
-      
-      const serviceCode = service.name;
-      
-      const response = await ticketService.createNormalTicket(
-        serviceCode, 
-        'Walk-in Client',
-        'physical'
-      );
-      
-      if (response.success && response.ticket) {
-        navigate('/physical-ticket', { 
-          state: { 
-            ticket: {
-              id: response.ticket.id,
-              number: response.ticket.number,
-              service: serviceCode,
-              code: serviceCode,
-              counter: Math.floor(Math.random() * 3) + 1,
-              estimated_wait: response.ticket.estimated_wait,
-              type: 'physical'
-            }
-          }
-        });
-      } else {
-        setError('Error creating ticket: ' + (response.error || 'Unknown error'));
-      }
-    } catch (error) {
-      setError('Failed to create ticket. Please try again.');
-    } finally {
+const handlePhysicalTicket = async (service) => {
+  try {
+    setCreatingTicket(true);
+    setError('');
+    
+    // Debug - See what service contains
+    console.log('=== DEBUGGING SERVICE OBJECT ===');
+    console.log('Full service object:', service);
+    console.log('service.name:', service.name);
+    console.log('service.code:', service.code);
+    
+    // Get the service code
+    let serviceCode = service.code || service.name;
+    
+    // If it's a full name, map it to code
+    if (serviceCode === 'Account Opening') serviceCode = 'A';
+    if (serviceCode === 'Withdrawal') serviceCode = 'W';
+    if (serviceCode === 'Deposit') serviceCode = 'D';
+    if (serviceCode === 'Loan') serviceCode = 'L';
+    if (serviceCode === 'Complaint') serviceCode = 'C';
+    if (serviceCode === 'Currency Exchange') serviceCode = 'XCH';
+    
+    console.log('📡 FINAL SERVICE CODE TO SEND:', serviceCode);
+    
+    if (!serviceCode) {
+      setError('Invalid service - no code found');
       setCreatingTicket(false);
+      return;
     }
-  };
+    
+    const response = await ticketService.createNormalTicket(
+      serviceCode, 
+      'Walk-in Client',
+      'physical'
+    );
+    
+    console.log('📡 Ticket response:', response);
+    
+    if (response.success && response.ticket) {
+      navigate('/physical-ticket', { 
+        state: { 
+          ticket: {
+            id: response.ticket.id,
+            number: response.ticket.number,
+            service: serviceCode,
+            code: serviceCode,
+            counter: Math.floor(Math.random() * 3) + 1,
+            estimated_wait: response.ticket.estimated_wait,
+            type: 'physical'
+          }
+        }
+      });
+    } else {
+      setError('Error creating ticket: ' + (response.error || 'Unknown error'));
+    }
+  } catch (error) {
+    console.error('Exception in handlePhysicalTicket:', error);
+    setError('Failed to create ticket. Please try again.');
+  } finally {
+    setCreatingTicket(false);
+  }
+};
 
   return (
     <div className="tablet-container">
