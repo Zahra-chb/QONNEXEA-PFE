@@ -141,7 +141,7 @@ router.put('/appointments/:id/confirm', async (req, res) => {
           id: uuidv4(),
           user_id: appointment.user_id,
           type: 'appointment_confirmed',
-          title: '✅ Appointment Confirmed',
+        
           message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${formattedDate} has been CONFIRMED.`,
           is_read: false,
           createdAt: new Date(),
@@ -218,7 +218,6 @@ router.put('/appointments/:id/cancel', async (req, res) => {
           id: uuidv4(),
           user_id: appointment.user_id,
           type: 'appointment_cancelled',
-          title: '❌ Appointment Cancelled',
           message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${formattedDate} has been CANCELLED. Reason: ${cancelReason}`,
           is_read: false,
           createdAt: new Date(),
@@ -281,7 +280,7 @@ router.put('/appointments/:id/confirm', async (req, res) => {
         id: uuidv4(),
         user_id: appointment.user_id,
         type: 'appointment_confirmed',
-        title: '✅ Appointment Confirmed',
+       
         message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${new Date(appointment.scheduled_time).toLocaleString()} has been CONFIRMED.`,
         is_read: false,
         createdAt: new Date(),
@@ -349,7 +348,6 @@ router.put('/appointments/:id/cancel', async (req, res) => {
         id: uuidv4(),
         user_id: appointment.user_id,
         type: 'appointment_cancelled',
-        title: '❌ Appointment Cancelled',
         message: `Your VIP appointment for ${appointment.service?.name || 'service'} on ${new Date(appointment.scheduled_time).toLocaleString()} has been CANCELLED. Reason: ${cancelReason}`,
         is_read: false,
         createdAt: new Date(),

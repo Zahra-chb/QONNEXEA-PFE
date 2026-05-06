@@ -13,6 +13,7 @@ const SupportChat = () => {
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showQuickActions, setShowQuickActions] = useState(true); // 👈 AJOUTÉ
   const messagesEndRef = useRef(null);
 
   // Reset chat when navigating to this page
@@ -74,6 +75,11 @@ const SupportChat = () => {
     'How can I contact customer service?'
   ];
 
+  // 👈 AJOUTÉ - Fonction pour afficher/cacher
+  const toggleQuickActions = () => {
+    setShowQuickActions(!showQuickActions);
+  };
+
   return (
     <div className="support-chat-page">
       <Navbar />
@@ -106,17 +112,40 @@ const SupportChat = () => {
           <div ref={messagesEndRef} />
         </div>
 
-        <div className="quick-actions">
-          {quickActions.map((action, index) => (
-            <button key={index} className="quick-action-btn" onClick={() => {
-              setInput(action);
-              setTimeout(() => sendMessage(), 100);
-            }}>
-              <span className="action-icon">💬</span>
-              <span className="action-text">{action.length > 35 ? action.substring(0, 35) + '...' : action}</span>
-            </button>
-          ))}
+        {/* 👆 AJOUTÉ - Bouton pour afficher/cacher les questions rapides */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '8px 12px 0 0' }}>
+          <button
+            onClick={toggleQuickActions}
+            style={{
+              background: 'none',
+              border: 'none',
+              fontSize: '12px',
+              color: '#0B2E59',
+              cursor: 'pointer',
+              padding: '5px 10px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px'
+            }}
+          >
+            {showQuickActions ? '🔽 Hide quick questions' : '🔼 Show quick questions'}
+          </button>
         </div>
+
+        {/* 👆 MODIFIÉ - Ajout de la condition showQuickActions */}
+        {showQuickActions && (
+          <div className="quick-actions">
+            {quickActions.map((action, index) => (
+              <button key={index} className="quick-action-btn" onClick={() => {
+                setInput(action);
+                setTimeout(() => sendMessage(), 100);
+              }}>
+                <span className="action-icon">💬</span>
+                <span className="action-text">{action.length > 35 ? action.substring(0, 35) + '...' : action}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="chat-input-area">
           <input 

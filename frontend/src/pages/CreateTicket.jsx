@@ -42,49 +42,63 @@ const CreateTicket = () => {
   }, []);
 
   const handleServiceClick = async (service) => {
-    if (creating) return;
+  if (creating) return;
+  
+  try {
+    setCreating(true);
+    setError('');
     
-    try {
-      setCreating(true);
-      setError('');
-      
-      console.log('📡 Creating ticket for:', service.name);
-      const response = await fetch(`${API_URL}/api/tickets/generate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          serviceCode: service.name, 
-          customerName: 'Mobile User', 
-          ticketType: 'virtual' 
-        })
-      });
-      const data = await response.json();
-      console.log('📡 Ticket response:', data);
-      
-      if (data.success && data.ticket) {
-        const ticketToSave = {
-          id: data.ticket.id,
-          number: data.ticket.number,
-          service: data.ticket.service,
-          service_code: service.name,
-          position_in_queue: data.ticket.position_in_queue || 1,
-          estimated_wait: data.ticket.estimated_wait,
-          code: service.name,
-          ticket_number: data.ticket.number
-        };
-        
-        localStorage.setItem('currentTicket', JSON.stringify(ticketToSave));
-        navigate(`/track-queue/${data.ticket.number}`, { state: { ticket: data.ticket } });
-      } else {
-        setError(data.error || 'Error creating ticket');
-      }
-    } catch (err) {
-      console.error('Error:', err);
-      setError('Failed to create ticket. Please try again.');
-    } finally {
+    // Make sure we have the service code
+   const serviceCode = service.name;
+console.log('📡 Service code being sent:', serviceCode);
+    
+    if (!serviceCode) {
+      setError('Service code is missing for this service');
       setCreating(false);
+      return;
     }
-  };
+    
+    const requestBody = { 
+      serviceCode: serviceCode, 
+      customerName: 'Mobile User', 
+      ticketType: 'virtual' 
+    };
+    
+    console.log('📡 Request body:', requestBody);
+    
+    const response = await fetch(`${API_URL}/api/tickets/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(requestBody)
+    });
+    
+    const data = await response.json();
+    console.log('📡 Ticket response:', data);
+    
+    if (data.success && data.ticket) {
+      const ticketToSave = {
+        id: data.ticket.id,
+        number: data.ticket.number,
+        service: data.ticket.service,
+        service_code: serviceCode,
+        position_in_queue: data.ticket.position_in_queue || 1,
+        estimated_wait: data.ticket.estimated_wait,
+        code: serviceCode,
+        ticket_number: data.ticket.number
+      };
+      
+      localStorage.setItem('currentTicket', JSON.stringify(ticketToSave));
+      navigate(`/track-queue/${data.ticket.number}`, { state: { ticket: data.ticket } });
+    } else {
+      setError(data.error || 'Error creating ticket');
+    }
+  } catch (err) {
+    console.error('Error:', err);
+    setError('Failed to create ticket. Please try again.');
+  } finally {
+    setCreating(false);
+  }
+};
 
   const getServiceDisplay = (serviceCode) => {
     const serviceMap = {

@@ -9,7 +9,7 @@ const queueController = {
 
       // Validate service - FIXED: use 'name' instead of 'code'
       const service = await Service.findOne({ 
-        where: { name: serviceCode, is_active: true } 
+        where: { code: serviceCode, is_active: true } 
       });
       
       if (!service) {

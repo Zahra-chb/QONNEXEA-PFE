@@ -144,8 +144,8 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
       
       const admins = usersList.filter(u => u.role === 'admin' || u.role === 'super_admin').length;
       const employees = usersList.filter(u => u.role === 'employee').length;
-      const clients = usersList.filter(u => u.role === 'client').length;
-      const vipClients = usersList.filter(u => u.role === 'vip_client' || u.is_vip === 1).length;
+      const vipClients = usersList.filter(u => u.is_vip === 1 || u.is_vip === true).length;
+      const clients = usersList.filter(u => u.role === 'client' && (u.is_vip !== 1 && u.is_vip !== true)).length;
       const inactiveUsers = usersList.filter(u => u.is_active === false).length;
       
       const todayStart = new Date();
@@ -329,6 +329,140 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
     } catch (err) { alert(`❌ Network error`); }
   };
 
+  const toggleServiceStatus = async (serviceId, currentStatus) => {
+    const newStatus = !currentStatus;
+    const action = newStatus ? 'activate' : 'deactivate';
+    
+    if (!window.confirm(`⚠️ Are you sure you want to ${action} this service?`)) return;
+    
+    const token = getToken();
+    if (!token) { alert('Not authenticated'); return; }
+    
+    try {
+      const response = await fetch(`${API_BASE}/api/superadmin/services/${serviceId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ is_active: newStatus })
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        alert(`✅ Service ${newStatus ? 'activated' : 'deactivated'} successfully!`);
+        loadAllData();
+      } else {
+        alert(`❌ Error: ${data.error}`);
+      }
+    } catch (err) {
+      console.error('Error toggling service status:', err);
+      alert('Network error');
+    }
+  };
+
+  // NEW: Toggle User Status
+  const toggleUserStatus = async (userId, currentStatus) => {
+    const newStatus = !currentStatus;
+    const action = newStatus ? 'activate' : 'deactivate';
+    
+    if (!window.confirm(`⚠️ Are you sure you want to ${action} this user?`)) return;
+    
+    const token = getToken();
+    if (!token) { alert('Not authenticated'); return; }
+    
+    try {
+      const response = await fetch(`${API_BASE}/api/superadmin/users/${userId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ is_active: newStatus })
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        alert(`✅ User ${newStatus ? 'activated' : 'deactivated'} successfully!`);
+        loadAllData();
+      } else {
+        alert(`❌ Error: ${data.error}`);
+      }
+    } catch (err) {
+      console.error('Error toggling user status:', err);
+      alert('Network error');
+    }
+  };
+
+  // NEW: Toggle Agency Status
+  const toggleAgencyStatus = async (agencyId, currentStatus) => {
+    const newStatus = !currentStatus;
+    const action = newStatus ? 'activate' : 'deactivate';
+    
+    if (!window.confirm(`⚠️ Are you sure you want to ${action} this agency?`)) return;
+    
+    const token = getToken();
+    if (!token) { alert('Not authenticated'); return; }
+    
+    try {
+      const response = await fetch(`${API_BASE}/api/superadmin/agencies/${agencyId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ is_active: newStatus })
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        alert(`✅ Agency ${newStatus ? 'activated' : 'deactivated'} successfully!`);
+        loadAllData();
+      } else {
+        alert(`❌ Error: ${data.error}`);
+      }
+    } catch (err) {
+      console.error('Error toggling agency status:', err);
+      alert('Network error');
+    }
+  };
+
+  // NEW: Toggle Counter Status
+  const toggleCounterStatus = async (counterId, currentStatus) => {
+    const newStatus = currentStatus === 'active' || currentStatus === 'busy' ? 'inactive' : 'active';
+    
+    if (!window.confirm(`⚠️ Are you sure you want to ${newStatus === 'active' ? 'activate' : 'deactivate'} this counter?`)) return;
+    
+    const token = getToken();
+    if (!token) { alert('Not authenticated'); return; }
+    
+    try {
+      const response = await fetch(`${API_BASE}/api/superadmin/counters/${counterId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: newStatus })
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        alert(`✅ Counter ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully!`);
+        loadAllData();
+      } else {
+        alert(`❌ Error: ${data.error}`);
+      }
+    } catch (err) {
+      console.error('Error toggling counter status:', err);
+      alert('Network error');
+    }
+  };
+
   useEffect(() => {
     loadAllData();
   }, [loadAllData]);
@@ -336,17 +470,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
   const renderNetworkStatus = () => (
     <div style={{ background: colors.white, borderRadius: '20px', border: `1px solid ${colors.border}`, padding: '24px', marginBottom: '24px' }}>
       <h3 style={{ fontSize: '18px', fontWeight: '600', color: colors.dark, marginBottom: '20px' }}>🌐 Network Status</h3>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px' }}>
-        <div style={{ textAlign: 'center', padding: '16px', background: colors.gray, borderRadius: '16px' }}>
-          <div style={{ fontSize: '32px', fontWeight: '700', color: colors.primary }}>{dashboardStats.totalAgencies}</div>
-          <div style={{ fontSize: '12px', color: colors.textMuted }}>Total Agencies</div>
-          <div style={{ fontSize: '11px', color: colors.success }}>{dashboardStats.activeAgencies} active</div>
-        </div>
-        <div style={{ textAlign: 'center', padding: '16px', background: colors.gray, borderRadius: '16px' }}>
-          <div style={{ fontSize: '32px', fontWeight: '700', color: colors.primary }}>{dashboardStats.totalServices}</div>
-          <div style={{ fontSize: '12px', color: colors.textMuted }}>Total Services</div>
-          <div style={{ fontSize: '11px', color: colors.success }}>{dashboardStats.activeServices} active</div>
-        </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '20px' }}>
         <div style={{ textAlign: 'center', padding: '16px', background: colors.gray, borderRadius: '16px' }}>
           <div style={{ fontSize: '32px', fontWeight: '700', color: colors.primary }}>{dashboardStats.totalCounters}</div>
           <div style={{ fontSize: '12px', color: colors.textMuted }}>Total Counters</div>
@@ -357,9 +481,8 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         <div style={{ textAlign: 'center', padding: '16px', background: colors.gray, borderRadius: '16px' }}>
           <div style={{ fontSize: '32px', fontWeight: '700', color: colors.primary }}>{dashboardStats.totalUsers}</div>
           <div style={{ fontSize: '12px', color: colors.textMuted }}>Total Users</div>
-          <div style={{ fontSize: '11px' }}>👑 {dashboardStats.admins} Admins</div>
-          <div style={{ fontSize: '11px' }}>👥 {dashboardStats.employees} Employees</div>
-          <div style={{ fontSize: '11px' }}>👤 {dashboardStats.clients} Clients</div>
+          
+         
           <div style={{ fontSize: '11px', color: colors.warning }}>⭐ {dashboardStats.vipClients} VIP</div>
         </div>
       </div>
@@ -392,7 +515,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                 <td style={{ padding: '12px', textAlign: 'center', color: colors.success }}>{agency.completed}</td>
                 <td style={{ padding: '12px', textAlign: 'center' }}>{agency.activeCounters}</td>
                 <td style={{ padding: '12px', textAlign: 'center', color: colors.danger }}>{agency.problems}</td>
-              </tr>
+               </tr>
             ))}
           </tbody>
         </table>
@@ -462,7 +585,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         </div>
         <div style={{ textAlign: 'center', padding: '12px', background: colors.gray, borderRadius: '12px' }}>
           <div style={{ fontSize: '24px', fontWeight: '700', color: colors.primary }}>{dashboardStats.clients}</div>
-          <div style={{ fontSize: '11px', color: colors.textMuted }}>Clients</div>
+          <div style={{ fontSize: '11px', color: colors.textMuted }}>Regular Clients</div>
         </div>
         <div style={{ textAlign: 'center', padding: '12px', background: colors.gray, borderRadius: '12px' }}>
           <div style={{ fontSize: '24px', fontWeight: '700', color: colors.warning }}>{dashboardStats.vipClients}</div>
@@ -472,10 +595,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
           <div style={{ fontSize: '24px', fontWeight: '700', color: colors.danger }}>{dashboardStats.inactiveUsers}</div>
           <div style={{ fontSize: '11px', color: colors.textMuted }}>Inactive Users</div>
         </div>
-        <div style={{ textAlign: 'center', padding: '12px', background: colors.gray, borderRadius: '12px' }}>
-          <div style={{ fontSize: '24px', fontWeight: '700', color: colors.success }}>{dashboardStats.newUsersToday}</div>
-          <div style={{ fontSize: '11px', color: colors.textMuted }}>New Today</div>
-        </div>
+    
       </div>
     </div>
   );
@@ -571,7 +691,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
       <div style={{ background: 'white', borderRadius: '20px', overflow: 'hidden', border: `1px solid ${colors.border}` }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ background: colors.gray }}>、
+            <tr style={{ background: colors.gray }}>
               <th style={{ padding: '16px', textAlign: 'left' }}>Code</th>
               <th style={{ padding: '16px', textAlign: 'left' }}>Name</th>
               <th style={{ padding: '16px', textAlign: 'left' }}>City</th>
@@ -586,9 +706,31 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                 <td style={{ padding: '16px' }}>{agency.name}</td>
                 <td style={{ padding: '16px' }}>{agency.city}</td>
                 <td style={{ padding: '16px' }}>
-                  <span style={{ background: agency.is_active ? '#d4edda' : '#f8d7da', padding: '4px 12px', borderRadius: '20px', fontSize: '12px' }}>
+                  <span style={{ 
+                    background: agency.is_active ? '#d4edda' : '#f8d7da', 
+                    padding: '4px 12px', 
+                    borderRadius: '20px', 
+                    fontSize: '12px',
+                    marginRight: '8px',
+                    display: 'inline-block'
+                  }}>
                     {agency.is_active ? 'Active' : 'Inactive'}
                   </span>
+                  <button 
+                    onClick={() => toggleAgencyStatus(agency.id, agency.is_active)}
+                    style={{
+                      background: agency.is_active ? '#dc3545' : '#28a745',
+                      color: 'white',
+                      padding: '6px 12px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: '12px',
+                      fontWeight: '500'
+                    }}
+                  >
+                    {agency.is_active ? 'Deactivate' : 'Activate'}
+                  </button>
                 </td>
                 <td style={{ padding: '16px' }}>
                   <button onClick={() => openEditModal('agency', agency)} style={{ background: colors.primary, color: 'white', padding: '6px 12px', borderRadius: '6px', marginRight: '8px', cursor: 'pointer' }}>Edit</button>
@@ -626,9 +768,31 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                 <td style={{ padding: '16px' }}>{service.name}</td>
                 <td style={{ padding: '16px' }}>{service.estimated_time} min</td>
                 <td style={{ padding: '16px' }}>
-                  <span style={{ background: service.is_active ? '#d4edda' : '#f8d7da', padding: '4px 12px', borderRadius: '20px', fontSize: '12px' }}>
+                  <span style={{ 
+                    background: service.is_active ? '#d4edda' : '#f8d7da', 
+                    padding: '4px 12px', 
+                    borderRadius: '20px', 
+                    fontSize: '12px',
+                    marginRight: '8px',
+                    display: 'inline-block'
+                  }}>
                     {service.is_active ? 'Active' : 'Inactive'}
                   </span>
+                  <button 
+                    onClick={() => toggleServiceStatus(service.id, service.is_active)}
+                    style={{
+                      background: service.is_active ? '#dc3545' : '#28a745',
+                      color: 'white',
+                      padding: '6px 12px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: '12px',
+                      fontWeight: '500'
+                    }}
+                  >
+                    {service.is_active ? 'Deactivate' : 'Activate'}
+                  </button>
                 </td>
                 <td style={{ padding: '16px' }}>
                   <button onClick={() => openEditModal('service', service)} style={{ background: colors.primary, color: 'white', padding: '6px 12px', borderRadius: '6px', marginRight: '8px', cursor: 'pointer' }}>Edit</button>
@@ -666,9 +830,31 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                 <td style={{ padding: '16px' }}>{counter.name}</td>
                 <td style={{ padding: '16px' }}>{counter.location}</td>
                 <td style={{ padding: '16px' }}>
-                  <span style={{ background: counter.status === 'active' ? '#d4edda' : counter.status === 'busy' ? '#fff3cd' : '#f8d7da', padding: '4px 12px', borderRadius: '20px', fontSize: '12px' }}>
+                  <span style={{ 
+                    background: counter.status === 'active' ? '#d4edda' : counter.status === 'busy' ? '#fff3cd' : '#f8d7da', 
+                    padding: '4px 12px', 
+                    borderRadius: '20px', 
+                    fontSize: '12px',
+                    marginRight: '8px',
+                    display: 'inline-block'
+                  }}>
                     {counter.status || 'inactive'}
                   </span>
+                  <button 
+                    onClick={() => toggleCounterStatus(counter.id, counter.status)}
+                    style={{
+                      background: counter.status === 'active' || counter.status === 'busy' ? '#dc3545' : '#28a745',
+                      color: 'white',
+                      padding: '6px 12px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: '12px',
+                      fontWeight: '500'
+                    }}
+                  >
+                    {counter.status === 'active' || counter.status === 'busy' ? 'Deactivate' : 'Activate'}
+                  </button>
                 </td>
                 <td style={{ padding: '16px' }}>
                   <button onClick={() => openEditModal('counter', counter)} style={{ background: colors.primary, color: 'white', padding: '6px 12px', borderRadius: '6px', marginRight: '8px', cursor: 'pointer' }}>Edit</button>
@@ -706,9 +892,31 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
                 <td style={{ padding: '16px' }}>{user.email}</td>
                 <td style={{ padding: '16px' }}>{user.role}</td>
                 <td style={{ padding: '16px' }}>
-                  <span style={{ background: user.is_active ? '#d4edda' : '#f8d7da', padding: '4px 12px', borderRadius: '20px', fontSize: '12px' }}>
+                  <span style={{ 
+                    background: user.is_active ? '#d4edda' : '#f8d7da', 
+                    padding: '4px 12px', 
+                    borderRadius: '20px', 
+                    fontSize: '12px',
+                    marginRight: '8px',
+                    display: 'inline-block'
+                  }}>
                     {user.is_active ? 'Active' : 'Inactive'}
                   </span>
+                  <button 
+                    onClick={() => toggleUserStatus(user.id, user.is_active)}
+                    style={{
+                      background: user.is_active ? '#dc3545' : '#28a745',
+                      color: 'white',
+                      padding: '6px 12px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: '12px',
+                      fontWeight: '500'
+                    }}
+                  >
+                    {user.is_active ? 'Deactivate' : 'Activate'}
+                  </button>
                 </td>
                 <td style={{ padding: '16px' }}>
                   <button onClick={() => openEditModal('user', user)} style={{ background: colors.primary, color: 'white', padding: '6px 12px', borderRadius: '6px', marginRight: '8px', cursor: 'pointer' }}>Edit</button>
@@ -885,7 +1093,7 @@ const SuperAdminDashboard = ({ admin, onLogout }) => {
         </button>
       </div>
       
-          <div style={{ marginLeft: '280px', flex: 1, padding: '32px 40px' }}>
+      <div style={{ marginLeft: '280px', flex: 1, padding: '32px 40px' }}>
         {activeTab === 'dashboard' && renderDashboard()}
         {activeTab === 'agencies' && renderAgenciesTable()}
         {activeTab === 'services' && renderServicesTable()}

@@ -692,7 +692,7 @@ app.get('/api/services', async (req, res) => {
   try {
     const services = await Service.findAll({
       where: { is_active: true },
-      attributes: ['id', 'name', 'description', 'estimated_time'],
+      attributes: ['id', 'code', 'name', 'description', 'estimated_time'],
       order: [['name', 'ASC']]
     });
     res.json({ success: true, count: services.length, services });
