@@ -90,7 +90,7 @@ const notificationController = {
   // Create notification (admin/employee)
   async createNotification(req, res) {
     try {
-      const { userId, type, title, message } = req.body;
+      const { userId, type, message } = req.body;
 
       // Validate type
       const validTypes = ['ticket_created', 'ticket_called', 'ticket_completed', 
@@ -105,7 +105,7 @@ const notificationController = {
       const notification = await Notification.create({
         user_id: userId,
         type,
-        title,
+       
         message,
         is_read: false
       });

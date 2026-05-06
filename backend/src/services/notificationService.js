@@ -1,13 +1,12 @@
 const { Notification, User } = require('../models');
 
 class NotificationService {
-  // Create notification
-  async createNotification(userId, type, title, message) {
+  // Create notification - ONLY 3 parameters (no title)
+  async createNotification(userId, type, message) {
     try {
       const notification = await Notification.create({
         user_id: userId,
         type,
-        title,
         message,
         is_read: false
       });
@@ -17,7 +16,6 @@ class NotificationService {
         global.io.to(`user_${userId}`).emit('new_notification', {
           id: notification.id,
           type,
-          title,
           message,
           created_at: notification.createdAt
         });
@@ -51,8 +49,7 @@ class NotificationService {
       await this.createNotification(
         admin.id,
         'ticket_created',
-        'New Ticket Generated',
-        `Ticket ${ticketData.ticket_number} created for ${ticketData.service_name}`
+        `New ticket ${ticketData.ticket_number} created for ${ticketData.service_name}`
       );
     }
   }
@@ -74,7 +71,6 @@ class NotificationService {
       await this.createNotification(
         ticketData.employee_id,
         'ticket_called',
-        'Ticket Assigned to You',
         `Ticket ${ticketData.ticket_number} has been assigned to your counter`
       );
     }
@@ -95,7 +91,6 @@ class NotificationService {
       await this.createNotification(
         ticketData.client_id,
         'ticket_completed',
-        'Service Completed',
         `Your service for ticket ${ticketData.ticket_number} has been completed`
       );
     }
@@ -120,7 +115,6 @@ class NotificationService {
       await this.createNotification(
         admin.id,
         'vip_selected',
-        'VIP Client in Queue',
         `VIP ticket ${vipData.ticket_number} with code ${vipData.vip_code}`
       );
     }
@@ -146,7 +140,6 @@ class NotificationService {
     await this.createNotification(
       clientId,
       'survey_request',
-      'Share Your Feedback',
       'How was your experience today? Please rate our service.'
     );
   }
