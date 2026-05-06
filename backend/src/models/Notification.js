@@ -34,10 +34,7 @@ const Notification = sequelize.define('Notification', {
     ),
     defaultValue: 'upcoming_turn'
   },
-  title: {  // ✅ ADD THIS
-    type: DataTypes.STRING,
-    allowNull: true
-  },
+
   message: {
     type: DataTypes.TEXT,
     allowNull: false
