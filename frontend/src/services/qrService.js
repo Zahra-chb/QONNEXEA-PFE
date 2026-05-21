@@ -59,10 +59,9 @@ class QRService {
 
 getCurrentQRUrl() {
   const token = this.getCurrentToken();
-
-  return `${FRONTEND_URL}/qonnexea?token=${token}`;
+  // Make sure this URL is your FRONTEND URL
+  return `https://qonnexa-frontend-807930488959.europe-west9.run.app/qonnexea?token=${token}`;
 }
-  
   validateToken(token) {
     const savedToken = localStorage.getItem('qr_token');
     const savedExpiry = localStorage.getItem('qr_token_expiry');

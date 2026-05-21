@@ -1387,7 +1387,7 @@ app.get('/api/tickets/queue', async (req, res) => {
     let where = { status: 'waiting' };
     
     if (serviceCode) {
-      const service = await Service.findOne({ where: { name: serviceCode } });
+      const service = await Service.findOne({ where: { code: serviceCode } });
       if (service) {
         where.service_id = service.id;
       }

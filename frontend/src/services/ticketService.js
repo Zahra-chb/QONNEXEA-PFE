@@ -19,18 +19,30 @@ const ticketService = {
       return { success: false, error: error.message, services: [] };
     }
   },
-  createNormalTicket: async (serviceCode, customerName = 'Customer', ticketType = 'virtual') => {
-    try {
-      const response = await fetch(`${API_URL}/api/tickets/generate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ serviceCode, customerName, ticketType })
-      });
-      return await response.json();
-    } catch (error) {
-      return { success: false, error: error.message };
-    }
-  },
+
+createNormalTicket: async (serviceCode, customerName = 'Customer', ticketType = 'virtual') => {
+  try {
+    const requestBody = { serviceCode, customerName, ticketType };
+    console.log('📡 FULL REQUEST TO BACKEND:', {
+      url: `${API_URL}/api/tickets/generate`,
+      method: 'POST',
+      body: requestBody
+    });
+    
+    const response = await fetch(`${API_URL}/api/tickets/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(requestBody)
+    });
+    
+    const data = await response.json();
+    console.log('📡 BACKEND RESPONSE:', data);
+    return data;
+  } catch (error) {
+    console.error('Network error:', error);
+    return { success: false, error: error.message };
+  }
+},
   getQueueStatus: async (serviceCode = null) => {
     try {
       const url = serviceCode ? `${API_URL}/api/tickets/queue?serviceCode=${serviceCode}` : `${API_URL}/api/tickets/queue`;
