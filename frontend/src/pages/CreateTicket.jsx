@@ -48,9 +48,9 @@ const CreateTicket = () => {
     setCreating(true);
     setError('');
     
-    // Make sure we have the service code
-   const serviceCode = service.name;
-console.log('📡 Service code being sent:', serviceCode);
+    // The backend expects the short code stored in the services table, not the display name.
+    const serviceCode = service.code;
+    console.log('📡 Service code being sent:', serviceCode);
     
     if (!serviceCode) {
       setError('Service code is missing for this service');
@@ -115,7 +115,7 @@ console.log('📡 Service code being sent:', serviceCode);
   const sortedServices = () => {
     const order = ['A', 'W', 'D', 'L', 'C', 'XCH'];
     return [...services].sort((a, b) => {
-      return order.indexOf(a.name) - order.indexOf(b.name);
+      return order.indexOf(a.code) - order.indexOf(b.code);
     });
   };
 
@@ -157,7 +157,7 @@ console.log('📡 Service code being sent:', serviceCode);
           ) : (
             <div className="services-grid">
               {sortedServices().map((service) => {
-                const display = getServiceDisplay(service.name);
+                const display = getServiceDisplay(service.code);
                 return (
                   <button
                     key={service.id}

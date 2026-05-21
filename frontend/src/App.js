@@ -172,7 +172,7 @@ function App() {
           />
 
           {/* ===== SUPER ADMIN ===== */}
-          <Route path="/superadmin-login" element={<SuperAdminLogin onLogin={(user) => setSuperAdminUser(user)} />} />  {/* ✅ AJOUT 4 - onLogin */}
+          <Route path="/super-admin-login" element={<SuperAdminLogin onLogin={(user) => setSuperAdminUser(user)} />} />  {/* ✅ AJOUT 4 - onLogin */}
           <Route
             path="/superadmin"
             element={
@@ -183,7 +183,7 @@ function App() {
                     onLogout={handleLogout}
                   />
                 ) : (
-                  <Navigate to="/superadmin-login" replace />
+                  <Navigate to="/super-admin-login" replace />
                 )
               ) : null
             }
