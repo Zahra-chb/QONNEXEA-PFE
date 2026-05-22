@@ -159,21 +159,6 @@ const TrackQueue = () => {
             )}
           </div>
 
-          {ticket.status === 'waiting' && (
-            <div className="track-progress">
-              <div className="track-progress-bar">
-                <div 
-                  className="track-progress-fill"
-                  style={{ 
-                    width: getPosition() ? `${(getPosition() / (stats?.total_waiting || 1)) * 100}%` : '0%'
-                  }}
-                ></div>
-              </div>
-              <p className="track-progress-text">
-                {getPosition() || ticket.position} of {stats?.total_waiting || '?'} waiting
-              </p>
-            </div>
-          )}
 
           {ticket.status === 'completed' && (
             <div className="track-survey">

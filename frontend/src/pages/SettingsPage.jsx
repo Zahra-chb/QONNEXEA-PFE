@@ -25,7 +25,6 @@ const SettingsPage = () => {
     supportEmail: 'support@agb.dz',
     supportPhone: '1530',
     timezone: 'Africa/Algiers',
-    language: 'en'
   });
 
   // Queue Settings
@@ -97,14 +96,7 @@ const SettingsPage = () => {
             <option value="UTC">UTC</option>
           </select>
         </div>
-        <div>
-          <label style={{ display: 'block', fontSize: '13px', color: colors.textMuted, marginBottom: '5px' }}>Language</label>
-          <select value={generalSettings.language} onChange={(e) => setGeneralSettings({...generalSettings, language: e.target.value})} style={{ width: '100%', padding: '10px', border: `1px solid ${colors.border}`, borderRadius: '8px' }}>
-            <option value="en">English</option>
-            <option value="fr">Français</option>
-            <option value="ar">العربية</option>
-          </select>
-        </div>
+       
       </div>
     </div>
   );

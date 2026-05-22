@@ -1,5 +1,3 @@
-// frontend/src/pages/TrackMyQueue.jsx
-
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
@@ -19,8 +17,32 @@ const TrackMyQueue = () => {
   const [livePosition, setLivePosition] = useState(null);
   const [liveWaitTime, setLiveWaitTime] = useState(null);
   const [connected, setConnected] = useState(false);
+  const [lastNotification, setLastNotification] = useState(null);
 
-  // Connect to WebSocket
+  useEffect(() => {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch((err) => {
+        console.error('Failed to request notification permission:', err);
+      });
+    }
+  }, []);
+
+  const showNotification = (title, message) => {
+    setLastNotification({
+      title,
+      message,
+      createdAt: new Date()
+    });
+
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, {
+        body: message,
+        icon: '/favicon.ico',
+        vibrate: [200, 100, 200]
+      });
+    }
+  };
+
   useEffect(() => {
     console.log('🔌 Connecting to WebSocket...');
     
@@ -53,7 +75,6 @@ const TrackMyQueue = () => {
     };
   }, []);
 
-  // Listen for ticket updates
   useEffect(() => {
     if (!socket || !ticketData) return;
 
@@ -75,98 +96,116 @@ const TrackMyQueue = () => {
       }
     });
 
+    socket.on('new_notification', (notification) => {
+      console.log('📢 Queue notification received:', notification);
+      if (notification.ticket_number === ticketData.number) {
+        showNotification(
+          notification.title || 'Queue Update',
+          notification.message || 'There is an update for your ticket.'
+        );
+      }
+    });
+
+    socket.on('ticket_called', (data) => {
+      console.log('🎯 Ticket called received:', data);
+      if (data.ticket_number === ticketData.number) {
+        setTicketData(prev => ({
+          ...prev,
+          status: 'called',
+          counter: data.counter || prev?.counter
+        }));
+
+        showNotification(
+          '🎯 YOUR TURN NOW!',
+          `Ticket ${data.ticket_number} called to Counter ${data.counter || data.counter_id}.`
+        );
+      }
+    });
+
     return () => {
       if (socket && ticketData) {
         socket.emit('untrack-ticket', ticketData.number);
         socket.off('ticket-update');
+        socket.off('new_notification');
+        socket.off('ticket_called');
       }
     };
   }, [socket, ticketData]);
 
- const handleSearch = async (e) => {
-  e.preventDefault();
-  
-  if (!ticketNumber.trim()) {
-    alert('Please enter your ticket number');
-    return;
-  }
-
-  setLoading(true);
-  setError('');
-  setSearched(true);
-  setTicketData(null);
-
-  try {
-    // 1. Récupérer les infos du ticket
-    const response = await ticketService.getTicket(ticketNumber);
-    console.log('📥 Ticket response:', response);
+  const handleSearch = async (e) => {
+    e.preventDefault();
     
-    if (response.success && response.ticket) {
-      // ✅ POUR LES TICKETS VIRTUELS
-      if (response.ticket.ticket_type === 'virtual') {
-        console.log('✅ Virtual ticket found:', response.ticket);
-        
-        // 2. Récupérer la position depuis l'API /position
-        const positionResponse = await ticketService.getTicketPosition(ticketNumber);
-        console.log('📊 Position response:', positionResponse);
-        
-     if (positionResponse.success) {
-  console.log('📊 Position from API:', positionResponse.data.position);
-  
-  // ✅ Force la valeur
-  setLivePosition(positionResponse.data.position);
-  setLiveWaitTime(positionResponse.data.estimated_wait);
-  
-  // Met à jour ticketData aussi
-  response.ticket.position_in_queue = positionResponse.data.position;
-  response.ticket.estimated_wait = positionResponse.data.estimated_wait;
-  
-  // 🔴 LOG DE VÉRIFICATION
-  console.log('🎫 Updated ticket data:', response.ticket);
-}
+    if (!ticketNumber.trim()) {
+      alert('Please enter your ticket number');
+      return;
+    }
 
-setTicketData(response.ticket);  
-        setTicketData(response.ticket);
-        setLivePosition(response.ticket.position_in_queue);
-        setLiveWaitTime(response.ticket.estimated_wait);
+    setLoading(true);
+    setError('');
+    setSearched(true);
+    setTicketData(null);
+
+    try {
+      const response = await ticketService.getTicket(ticketNumber);
+      console.log('📥 Ticket response:', response);
+      
+      if (response.success && response.ticket) {
+        if (response.ticket.ticket_type === 'virtual') {
+          console.log('✅ Virtual ticket found:', response.ticket);
+          
+          const positionResponse = await ticketService.getTicketPosition(ticketNumber);
+          console.log('📊 Position response:', positionResponse);
+          
+          if (positionResponse.success) {
+            console.log('📊 Position from API:', positionResponse.data.position);
+            
+            setLivePosition(positionResponse.data.position);
+            setLiveWaitTime(positionResponse.data.estimated_wait);
+            
+            response.ticket.position_in_queue = positionResponse.data.position;
+            response.ticket.estimated_wait = positionResponse.data.estimated_wait;
+          }
+
+          setTicketData(response.ticket);
+          setLivePosition(response.ticket.position_in_queue);
+          setLiveWaitTime(response.ticket.estimated_wait);
+        } else {
+          setError('❌ This is a physical ticket. Please use the physical ticket tracking system.');
+          setTicketData(null);
+        }
       } else {
-        // Physical ticket - show error
-        setError('❌ This is a physical ticket. Please use the physical ticket tracking system.');
+        setError('Ticket not found. Please check your ticket number and try again.');
         setTicketData(null);
       }
-    } else {
-      setError('Ticket not found. Please check your ticket number and try again.');
+    } catch (err) {
+      console.error('Error searching ticket:', err);
+      setError('Error searching for ticket. Please try again.');
       setTicketData(null);
+    } finally {
+      setLoading(false);
     }
-  } catch (err) {
-    console.error('Error searching ticket:', err);
-    setError('Error searching for ticket. Please try again.');
-    setTicketData(null);
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   const getStatusText = (status) => {
     const statusMap = {
-      'waiting': 'IN QUEUE',
-      'called': 'CALLED TO COUNTER',
-      'serving': 'BEING SERVED',
-      'completed': 'COMPLETED',
-      'cancelled': 'CANCELLED',
-      'missed': 'MISSED'
+      waiting: 'IN QUEUE',
+      called: 'CALLED TO COUNTER',
+      serving: 'BEING SERVED',
+      completed: 'COMPLETED',
+      cancelled: 'CANCELLED',
+      missed: 'MISSED'
     };
     return statusMap[status] || status;
   };
 
   const getServiceName = (serviceCode) => {
     const services = {
-      'A': 'Account Opening',
-      'W': 'Withdrawal',
-      'D': 'Deposit',
-      'L': 'Loan',
-      'C': 'Complaint',
-      'XCH': 'Currency Exchange'
+      A: 'Account Opening',
+      W: 'Withdrawal',
+      D: 'Deposit',
+      L: 'Loan',
+      C: 'Complaint',
+      XCH: 'Currency Exchange'
     };
     return services[serviceCode] || serviceCode;
   };
@@ -179,7 +218,6 @@ setTicketData(response.ticket);
     return `${hours}h ${mins}m`;
   };
 
-  // Get ticket type icon and class
   const getTicketTypeInfo = (type) => {
     if (type === 'physical') {
       return {
@@ -187,18 +225,16 @@ setTicketData(response.ticket);
         label: 'PHYSICAL TICKET',
         className: 'ticket-type-physical'
       };
-    } else {
-      return {
-        icon: '📱',
-        label: 'VIRTUAL TICKET',
-        className: 'ticket-type-virtual'
-      };
     }
+    return {
+      icon: '📱',
+      label: 'VIRTUAL TICKET',
+      className: 'ticket-type-virtual'
+    };
   };
 
   return (
     <div className="track-queue-page">
-      {/* Header with back button */}
       <div className="track-header">
         <button className="back-btn" onClick={() => navigate('/qonnexea')}>
           ← Back
@@ -208,7 +244,6 @@ setTicketData(response.ticket);
         <p className="virtual-note">📱 Only virtual tickets can be tracked here</p>
       </div>
 
-      {/* Search Form */}
       <div className="search-section">
         <form onSubmit={handleSearch} className="search-form">
           <input
@@ -224,14 +259,12 @@ setTicketData(response.ticket);
         </form>
       </div>
 
-      {/* Results */}
       {searched && (
         <div className="results-section">
           {error ? (
             <div className="error-message">{error}</div>
           ) : ticketData ? (
             <div className="ticket-card">
-              {/* Live/Connection indicator */}
               <div className="connection-indicator">
                 {connected ? (
                   <span className="connected">
@@ -244,7 +277,6 @@ setTicketData(response.ticket);
                 )}
               </div>
 
-              {/* Ticket Type Badge */}
               {ticketData.ticket_type && (
                 <div className={`ticket-type-badge ${getTicketTypeInfo(ticketData.ticket_type).className}`}>
                   <span className="ticket-type-icon">{getTicketTypeInfo(ticketData.ticket_type).icon}</span>
@@ -252,7 +284,6 @@ setTicketData(response.ticket);
                 </div>
               )}
 
-              {/* Ticket Info */}
               <div className="ticket-info">
                 <div className="ticket-number">{ticketData.number}</div>
                 <div className="ticket-service">
@@ -263,35 +294,41 @@ setTicketData(response.ticket);
                 </div>
               </div>
 
-              {/* Status Badge */}
               <div className="status-section">
                 <div className={`status-badge status-${ticketData.status}`}>
                   {getStatusText(ticketData.status)}
                 </div>
               </div>
 
-{/* Queue Position & Wait Time - LIVE UPDATES */}
-{ticketData.status === 'waiting' && (
-  <>
-    <div className="wait-time">
-      <span className="wait-label">Current Position:</span>
-      <span className="wait-value">
-        {/* 🔴 IGNORE ticketData.position_in_queue, utilise SEULEMENT la valeur de l'API */}
-        {livePosition || 'Calcul en cours...'}
-        {livePosition && <span className="live-badge">LIVE</span>}
-      </span>
-    </div>
-    <div className="wait-time">
-      <span className="wait-label">Estimated Wait:</span>
-      <span className="wait-value">
-        {formatWaitTime(liveWaitTime || ticketData.estimated_wait)}
-        {liveWaitTime && <span className="live-badge">LIVE</span>}
-      </span>
-    </div>
-  </>
-)}
+              {lastNotification && (
+                <div className="live-notification-card">
+                  <div className="live-notification-title">{lastNotification.title}</div>
+                  <div className="live-notification-message">{lastNotification.message}</div>
+                  <div className="live-notification-time">
+                    {lastNotification.createdAt.toLocaleTimeString()}
+                  </div>
+                </div>
+              )}
 
-              {/* Counter Info if called or serving */}
+              {ticketData.status === 'waiting' && (
+                <>
+                  <div className="wait-time">
+                    <span className="wait-label">Current Position:</span>
+                    <span className="wait-value">
+                      {livePosition || 'Calcul en cours...'}
+                      {livePosition && <span className="live-badge">LIVE</span>}
+                    </span>
+                  </div>
+                  <div className="wait-time">
+                    <span className="wait-label">Estimated Wait:</span>
+                    <span className="wait-value">
+                      {formatWaitTime(liveWaitTime || ticketData.estimated_wait)}
+                      {liveWaitTime && <span className="live-badge">LIVE</span>}
+                    </span>
+                  </div>
+                </>
+              )}
+
               {(ticketData.status === 'called' || ticketData.status === 'serving') && (
                 <div className="counter-info">
                   <h3>Please proceed to:</h3>
@@ -299,11 +336,7 @@ setTicketData(response.ticket);
                 </div>
               )}
 
-              {/* Refresh Button (Manual fallback) */}
-              <button 
-                className="refresh-btn"
-                onClick={handleSearch}
-              >
+              <button className="refresh-btn" onClick={handleSearch}>
                 Refresh Status
               </button>
             </div>

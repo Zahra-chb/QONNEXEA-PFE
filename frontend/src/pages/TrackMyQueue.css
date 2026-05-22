@@ -142,6 +142,33 @@
   text-align: center;
   margin-bottom: 25px;
 }
+.live-notification-card {
+  background: linear-gradient(135deg, #fff7e6 0%, #ffe8b3 100%);
+  border-left: 4px solid #d71920;
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 20px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+.live-notification-title {
+  color: #0b2b5c;
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.live-notification-message {
+  color: #333;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.live-notification-time {
+  color: #666;
+  font-size: 12px;
+  margin-top: 8px;
+}
 
 .status-badge {
   display: inline-block;
